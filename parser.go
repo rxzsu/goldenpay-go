@@ -312,9 +312,13 @@ func parseMyOffers(htmlContent string, nodeID int64) ([]Offer, error) {
 	walkNodes(doc, func(n *html.Node) {
 		if n.Type == html.ElementNode && n.Data == "a" && hasClass(n, "tc-item") {
 			oidStr := attrValue(n, "data-offer")
-			if oidStr == "" { return }
+			if oidStr == "" {
+				return
+			}
 			oid, err := strconv.ParseInt(oidStr, 10, 64)
-			if err != nil || oid == 0 { return }
+			if err != nil || oid == 0 {
+				return
+			}
 
 			o := Offer{ID: oid, NodeID: nodeID, Active: !hasClass(n, "tc-item--inactive")}
 			walkNodes(n, func(c *html.Node) {
@@ -324,7 +328,9 @@ func parseMyOffers(htmlContent string, nodeID int64) ([]Offer, error) {
 					}
 					if hasClass(c, "tc-price") {
 						priceStr := attrValue(c, "data-s")
-						if priceStr == "" { priceStr = extractText(c) }
+						if priceStr == "" {
+							priceStr = extractText(c)
+						}
 						priceStr = strings.TrimSpace(strings.ReplaceAll(priceStr, ",", "."))
 						if m := rePrice.FindString(priceStr); m != "" {
 							o.Price, _ = strconv.ParseFloat(m, 64)
@@ -340,7 +346,9 @@ func parseMyOffers(htmlContent string, nodeID int64) ([]Offer, error) {
 			offers = append(offers, o)
 		}
 	})
-	if offers == nil { return []Offer{}, nil }
+	if offers == nil {
+		return []Offer{}, nil
+	}
 	return offers, nil
 }
 
@@ -360,7 +368,9 @@ func parseMarketOffers(htmlContent string, nodeID int64) ([]MarketOffer, error) 
 			if idStr := reDigits.FindString(href); idStr != "" {
 				m.ID, _ = strconv.ParseInt(idStr, 10, 64)
 			}
-			if m.ID == 0 { return }
+			if m.ID == 0 {
+				return
+			}
 
 			walkNodes(n, func(c *html.Node) {
 				if c.Type == html.ElementNode {
@@ -369,13 +379,17 @@ func parseMarketOffers(htmlContent string, nodeID int64) ([]MarketOffer, error) 
 					}
 					if hasClass(c, "tc-price") {
 						priceStr := attrValue(c, "data-s")
-						if priceStr == "" { priceStr = extractText(c) }
+						if priceStr == "" {
+							priceStr = extractText(c)
+						}
 						priceStr = strings.TrimSpace(strings.ReplaceAll(priceStr, ",", "."))
 						if p := rePrice.FindString(priceStr); p != "" {
 							m.Price, _ = strconv.ParseFloat(p, 64)
 						}
 						m.Currency = "RUB"
-						if strings.Contains(extractText(c), "$") { m.Currency = "USD" }
+						if strings.Contains(extractText(c), "$") {
+							m.Currency = "USD"
+						}
 					}
 					if hasClass(c, "media-user-reviews") {
 						walkNodes(c, func(sub *html.Node) {
@@ -399,7 +413,9 @@ func parseMarketOffers(htmlContent string, nodeID int64) ([]MarketOffer, error) 
 			offers = append(offers, m)
 		}
 	})
-	if offers == nil { return []MarketOffer{}, nil }
+	if offers == nil {
+		return []MarketOffer{}, nil
+	}
 	return offers, nil
 }
 
@@ -413,21 +429,51 @@ func parseOfferDetails(htmlContent string, offerID, nodeID int64) (*OfferDetails
 	customFields := extractCustomFields(doc)
 
 	// Standard fields
-	if v := extractInputValue(doc, "fields[quantity]"); v != "" { edit.Quantity = &v }
-	if v := extractInputValue(doc, "fields[quantity2]"); v != "" { edit.Quantity2 = &v }
-	if v := extractSelectValue(doc, "fields[method]"); v != "" { edit.Method = &v }
-	if v := extractSelectValue(doc, "fields[type]"); v != "" { edit.OfferType = &v }
-	if v := extractInputValue(doc, "server_id"); v != "" { edit.ServerID = &v }
-	if v := extractInputValue(doc, "location"); v != "" { edit.Location = &v }
-	if v := extractInputValue(doc, "price"); v != "" { edit.Price = &v }
-	if v := extractTextareaValue(doc, "fields[desc][ru]"); v != "" { edit.DescriptionRU = &v }
-	if v := extractTextareaValue(doc, "fields[desc][en]"); v != "" { edit.DescriptionEN = &v }
-	if v := extractTextareaValue(doc, "fields[payment_msg][ru]"); v != "" { edit.PaymentMsgRU = &v }
-	if v := extractTextareaValue(doc, "fields[payment_msg][en]"); v != "" { edit.PaymentMsgEN = &v }
-	if v := extractInputValue(doc, "fields[summary][ru]"); v != "" { edit.SummaryRU = &v }
-	if v := extractInputValue(doc, "fields[summary][en]"); v != "" { edit.SummaryEN = &v }
-	if v := extractInputValue(doc, "fields[game]"); v != "" { edit.Game = &v }
-	if v := extractInputValue(doc, "fields[images]"); v != "" { edit.Images = &v }
+	if v := extractInputValue(doc, "fields[quantity]"); v != "" {
+		edit.Quantity = &v
+	}
+	if v := extractInputValue(doc, "fields[quantity2]"); v != "" {
+		edit.Quantity2 = &v
+	}
+	if v := extractSelectValue(doc, "fields[method]"); v != "" {
+		edit.Method = &v
+	}
+	if v := extractSelectValue(doc, "fields[type]"); v != "" {
+		edit.OfferType = &v
+	}
+	if v := extractInputValue(doc, "server_id"); v != "" {
+		edit.ServerID = &v
+	}
+	if v := extractInputValue(doc, "location"); v != "" {
+		edit.Location = &v
+	}
+	if v := extractInputValue(doc, "price"); v != "" {
+		edit.Price = &v
+	}
+	if v := extractTextareaValue(doc, "fields[desc][ru]"); v != "" {
+		edit.DescriptionRU = &v
+	}
+	if v := extractTextareaValue(doc, "fields[desc][en]"); v != "" {
+		edit.DescriptionEN = &v
+	}
+	if v := extractTextareaValue(doc, "fields[payment_msg][ru]"); v != "" {
+		edit.PaymentMsgRU = &v
+	}
+	if v := extractTextareaValue(doc, "fields[payment_msg][en]"); v != "" {
+		edit.PaymentMsgEN = &v
+	}
+	if v := extractInputValue(doc, "fields[summary][ru]"); v != "" {
+		edit.SummaryRU = &v
+	}
+	if v := extractInputValue(doc, "fields[summary][en]"); v != "" {
+		edit.SummaryEN = &v
+	}
+	if v := extractInputValue(doc, "fields[game]"); v != "" {
+		edit.Game = &v
+	}
+	if v := extractInputValue(doc, "fields[images]"); v != "" {
+		edit.Images = &v
+	}
 
 	return &OfferDetails{Current: edit, CustomFields: customFields}, nil
 }
@@ -768,3 +814,48 @@ func buildChatID(sellerID, buyerID int64) string {
 	return fmt.Sprintf("users-%d-%d", buyerID, sellerID)
 }
 
+// ---------------------------------------------------------------------------
+// Chat list
+// ---------------------------------------------------------------------------
+
+// parseChatList extracts chat conversations from the /chat/ page.
+// Each chat is an <a> element carrying a data-chat-id attribute.
+func parseChatList(htmlContent string) ([]ChatListItem, error) {
+	doc, err := html.Parse(strings.NewReader(htmlContent))
+	if err != nil {
+		return nil, wrapError(ErrParse, "parse chat list", err)
+	}
+
+	var chats []ChatListItem
+	walkNodes(doc, func(n *html.Node) {
+		if n.Type != html.ElementNode || n.Data != "a" {
+			return
+		}
+		var chatID string
+		for _, a := range n.Attr {
+			if a.Key == "data-chat-id" {
+				chatID = a.Val
+				break
+			}
+		}
+		if chatID == "" {
+			return
+		}
+		item := ChatListItem{
+			ChatID: chatID,
+			Unread: hasClass(n, "unread"),
+		}
+		contact := walkClassText(n, "contact-player-name")
+		if contact == "" {
+			contact = walkClassText(n, "media-user-name")
+		}
+		item.Name = contact
+		item.Description = walkClassText(n, "contact-item-description")
+		item.LastMessage = walkClassText(n, "contact-item-message")
+		chats = append(chats, item)
+	})
+	if chats == nil {
+		return []ChatListItem{}, nil
+	}
+	return chats, nil
+}

@@ -1,6 +1,9 @@
 package goldenpay
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -61,9 +64,13 @@ func TestVerifyHMAC(t *testing.T) {
 }
 
 func hmacEqual(a, b []byte) bool {
-	if len(a) != len(b) { return false }
+	if len(a) != len(b) {
+		return false
+	}
 	for i := range a {
-		if a[i] != b[i] { return false }
+		if a[i] != b[i] {
+			return false
+		}
 	}
 	return true
 }
@@ -151,10 +158,18 @@ func TestParseUserFromHome(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if user.ID != 42 { t.Errorf("expected 42, got %d", user.ID) }
-	if user.Username != "testuser" { t.Errorf("expected testuser, got %s", user.Username) }
-	if user.CSRFToken != "tok123" { t.Errorf("expected tok123, got %s", user.CSRFToken) }
-	if user.PHPSessID != "sess123" { t.Errorf("expected sess123, got %s", user.PHPSessID) }
+	if user.ID != 42 {
+		t.Errorf("expected 42, got %d", user.ID)
+	}
+	if user.Username != "testuser" {
+		t.Errorf("expected testuser, got %s", user.Username)
+	}
+	if user.CSRFToken != "tok123" {
+		t.Errorf("expected tok123, got %s", user.CSRFToken)
+	}
+	if user.PHPSessID != "sess123" {
+		t.Errorf("expected sess123, got %s", user.PHPSessID)
+	}
 }
 
 func TestParseOrders(t *testing.T) {
@@ -166,14 +181,28 @@ func TestParseOrders(t *testing.T) {
 		`<div class="text-muted">Steam Keys</div>` +
 		`</a></body></html>`
 	orders, err := parseOrders(html, 1)
-	if err != nil { t.Fatalf("unexpected error: %v", err) }
-	if len(orders) != 1 { t.Fatalf("expected 1 order, got %d", len(orders)) }
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(orders) != 1 {
+		t.Fatalf("expected 1 order, got %d", len(orders))
+	}
 	o := orders[0]
-	if o.ID != "#A1B2C3D4" { t.Errorf("expected #A1B2C3D4, got %s", o.ID) }
-	if o.BuyerUsername != "BuyerOne" { t.Errorf("expected BuyerOne, got %s", o.BuyerUsername) }
-	if o.BuyerID != 222 { t.Errorf("expected 222, got %d", o.BuyerID) }
-	if o.Description != "2 pcs Steam account" { t.Errorf("expected '2 pcs Steam account', got '%s'", o.Description) }
-	if o.SubcategoryName != "Steam Keys" { t.Errorf("expected 'Steam Keys', got '%s'", o.SubcategoryName) }
+	if o.ID != "#A1B2C3D4" {
+		t.Errorf("expected #A1B2C3D4, got %s", o.ID)
+	}
+	if o.BuyerUsername != "BuyerOne" {
+		t.Errorf("expected BuyerOne, got %s", o.BuyerUsername)
+	}
+	if o.BuyerID != 222 {
+		t.Errorf("expected 222, got %d", o.BuyerID)
+	}
+	if o.Description != "2 pcs Steam account" {
+		t.Errorf("expected '2 pcs Steam account', got '%s'", o.Description)
+	}
+	if o.SubcategoryName != "Steam Keys" {
+		t.Errorf("expected 'Steam Keys', got '%s'", o.SubcategoryName)
+	}
 }
 
 func TestParseMyOffers(t *testing.T) {
@@ -183,13 +212,25 @@ func TestParseMyOffers(t *testing.T) {
 		`<div class="tc-price" data-s="50.00">50.00 <span class="unit">₽</span></div>` +
 		`</a></body></html>`
 	offers, err := parseMyOffers(html, 10)
-	if err != nil { t.Fatalf("unexpected error: %v", err) }
-	if len(offers) != 1 { t.Fatalf("expected 1 offer, got %d", len(offers)) }
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(offers) != 1 {
+		t.Fatalf("expected 1 offer, got %d", len(offers))
+	}
 	o := offers[0]
-	if o.ID != 555 { t.Errorf("expected 555, got %d", o.ID) }
-	if o.NodeID != 10 { t.Errorf("expected 10, got %d", o.NodeID) }
-	if o.Price != 50.0 { t.Errorf("expected 50.0, got %f", o.Price) }
-	if !o.Active { t.Error("expected active") }
+	if o.ID != 555 {
+		t.Errorf("expected 555, got %d", o.ID)
+	}
+	if o.NodeID != 10 {
+		t.Errorf("expected 10, got %d", o.NodeID)
+	}
+	if o.Price != 50.0 {
+		t.Errorf("expected 50.0, got %f", o.Price)
+	}
+	if !o.Active {
+		t.Error("expected active")
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -255,8 +296,12 @@ func BenchmarkScheduleRule(b *testing.B) {
 func TestMemoryStateStore(t *testing.T) {
 	store := NewMemoryStateStore()
 	state, err := store.Load()
-	if err != nil { t.Fatalf("load: %v", err) }
-	if state.SeenMessages == nil { t.Error("expected non-nil SeenMessages") }
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if state.SeenMessages == nil {
+		t.Error("expected non-nil SeenMessages")
+	}
 
 	state.SeenOrders = []string{"ord1", "ord2"}
 	state.SeenMessages = map[string]int64{"chat1": 5}
@@ -265,9 +310,15 @@ func TestMemoryStateStore(t *testing.T) {
 	}
 
 	loaded, err := store.Load()
-	if err != nil { t.Fatalf("reload: %v", err) }
-	if len(loaded.SeenOrders) != 2 { t.Errorf("expected 2 orders, got %d", len(loaded.SeenOrders)) }
-	if loaded.SeenMessages["chat1"] != 5 { t.Errorf("expected 5, got %d", loaded.SeenMessages["chat1"]) }
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if len(loaded.SeenOrders) != 2 {
+		t.Errorf("expected 2 orders, got %d", len(loaded.SeenOrders))
+	}
+	if loaded.SeenMessages["chat1"] != 5 {
+		t.Errorf("expected 5, got %d", loaded.SeenMessages["chat1"])
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -276,10 +327,18 @@ func TestMemoryStateStore(t *testing.T) {
 
 func TestUrls(t *testing.T) {
 	u := NewUrls("https://funpay.com")
-	if u.Home() != "https://funpay.com/" { t.Errorf("home: %s", u.Home()) }
-	if u.OrdersTrade() != "https://funpay.com/orders/trade" { t.Errorf("orders: %s", u.OrdersTrade()) }
-	if u.OrderPage("abc") != "https://funpay.com/orders/abc/" { t.Errorf("order: %s", u.OrderPage("abc")) }
-	if u.LotsPage(10) != "https://funpay.com/lots/10/" { t.Errorf("lots: %s", u.LotsPage(10)) }
+	if u.Home() != "https://funpay.com/" {
+		t.Errorf("home: %s", u.Home())
+	}
+	if u.OrdersTrade() != "https://funpay.com/orders/trade" {
+		t.Errorf("orders: %s", u.OrdersTrade())
+	}
+	if u.OrderPage("abc") != "https://funpay.com/orders/abc/" {
+		t.Errorf("order: %s", u.OrderPage("abc"))
+	}
+	if u.LotsPage(10) != "https://funpay.com/lots/10/" {
+		t.Errorf("lots: %s", u.LotsPage(10))
+	}
 	if u.OfferEdit(10, 555) != "https://funpay.com/lots/offerEdit?node=10&offer=555" {
 		t.Errorf("offerEdit: %s", u.OfferEdit(10, 555))
 	}
@@ -292,10 +351,18 @@ func TestUrls(t *testing.T) {
 func TestParseRunnerResponse(t *testing.T) {
 	raw := `{"success":true,"objects":[{"type":"chat_node","id":"1","data":{"messages":[]}}]}`
 	resp, err := parseRunnerResponse(raw)
-	if err != nil { t.Fatalf("unexpected error: %v", err) }
-	if !resp.Success { t.Error("expected success") }
-	if len(resp.Objects) != 1 { t.Errorf("expected 1 object, got %d", len(resp.Objects)) }
-	if resp.Objects[0].Type != "chat_node" { t.Errorf("expected chat_node, got %s", resp.Objects[0].Type) }
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !resp.Success {
+		t.Error("expected success")
+	}
+	if len(resp.Objects) != 1 {
+		t.Errorf("expected 1 object, got %d", len(resp.Objects))
+	}
+	if resp.Objects[0].Type != "chat_node" {
+		t.Errorf("expected chat_node, got %s", resp.Objects[0].Type)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -304,14 +371,22 @@ func TestParseRunnerResponse(t *testing.T) {
 
 func TestBuildOfferPayload(t *testing.T) {
 	edit := &OfferEdit{
-		Price: strPtr("150.00"),
+		Price:  strPtr("150.00"),
 		Active: boolPtr(true),
 	}
 	payload := buildOfferPayload(edit, "csrf123", 555, 10)
-	if !strings.Contains(payload, "csrf_token=csrf123") { t.Error("missing csrf_token") }
-	if !strings.Contains(payload, "offer_id=555") { t.Error("missing offer_id") }
-	if !strings.Contains(payload, "price=150.00") { t.Error("missing price") }
-	if !strings.Contains(payload, "active=on") { t.Error("missing active=on") }
+	if !strings.Contains(payload, "csrf_token=csrf123") {
+		t.Error("missing csrf_token")
+	}
+	if !strings.Contains(payload, "offer_id=555") {
+		t.Error("missing offer_id")
+	}
+	if !strings.Contains(payload, "price=150.00") {
+		t.Error("missing price")
+	}
+	if !strings.Contains(payload, "active=on") {
+		t.Error("missing active=on")
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -320,18 +395,28 @@ func TestBuildOfferPayload(t *testing.T) {
 
 func TestEventStreamShouldEmitOrder(t *testing.T) {
 	es := &EventStream{SeenOrders: make(map[string]struct{}), SeenMessages: make(map[string]int64)}
-	if !es.ShouldEmitOrder("new") { t.Error("expected true for new order") }
-	if es.ShouldEmitOrder("new") { t.Error("expected false for duplicate order") }
+	if !es.ShouldEmitOrder("new") {
+		t.Error("expected true for new order")
+	}
+	if es.ShouldEmitOrder("new") {
+		t.Error("expected false for duplicate order")
+	}
 }
 
 func TestEventStreamShouldEmitMessage(t *testing.T) {
 	es := &EventStream{SeenOrders: make(map[string]struct{}), SeenMessages: make(map[string]int64)}
 	msg := ChatMessage{ID: 5, ChatID: "chat1", AuthorID: 42}
-	if !es.ShouldEmitMessage(msg, nil) { t.Error("expected true for new message") }
-	if es.ShouldEmitMessage(msg, nil) { t.Error("expected false for duplicate message") }
+	if !es.ShouldEmitMessage(msg, nil) {
+		t.Error("expected true for new message")
+	}
+	if es.ShouldEmitMessage(msg, nil) {
+		t.Error("expected false for duplicate message")
+	}
 	// Older message
 	msg2 := ChatMessage{ID: 3, ChatID: "chat1", AuthorID: 42}
-	if es.ShouldEmitMessage(msg2, nil) { t.Error("expected false for older message") }
+	if es.ShouldEmitMessage(msg2, nil) {
+		t.Error("expected false for older message")
+	}
 }
 
 func TestEventStreamFilterIgnoreAuthor(t *testing.T) {
@@ -349,9 +434,15 @@ func TestEventStreamFilterIgnoreAuthor(t *testing.T) {
 
 func TestDefaultWebhookConfig(t *testing.T) {
 	cfg := DefaultWebhookConfig()
-	if cfg.BindAddr != "127.0.0.1:9090" { t.Errorf("unexpected bind: %s", cfg.BindAddr) }
-	if cfg.Endpoint != "/webhook" { t.Errorf("unexpected endpoint: %s", cfg.Endpoint) }
-	if cfg.MaxBodySize != 1<<20 { t.Errorf("unexpected max body: %d", cfg.MaxBodySize) }
+	if cfg.BindAddr != "127.0.0.1:9090" {
+		t.Errorf("unexpected bind: %s", cfg.BindAddr)
+	}
+	if cfg.Endpoint != "/webhook" {
+		t.Errorf("unexpected endpoint: %s", cfg.Endpoint)
+	}
+	if cfg.MaxBodySize != 1<<20 {
+		t.Errorf("unexpected max body: %d", cfg.MaxBodySize)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -359,9 +450,15 @@ func TestDefaultWebhookConfig(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestIsAuthError(t *testing.T) {
-	if IsAuthError(nil) { t.Error("nil is not auth error") }
-	if IsAuthError(newError(ErrHTTP, "http")) { t.Error("ErrHTTP is not auth error") }
-	if !IsAuthError(newError(ErrUnauthorized, "auth")) { t.Error("ErrUnauthorized should be auth error") }
+	if IsAuthError(nil) {
+		t.Error("nil is not auth error")
+	}
+	if IsAuthError(newError(ErrHTTP, "http")) {
+		t.Error("ErrHTTP is not auth error")
+	}
+	if !IsAuthError(newError(ErrUnauthorized, "auth")) {
+		t.Error("ErrUnauthorized should be auth error")
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -375,9 +472,15 @@ func TestOfferEditBuilder(t *testing.T) {
 		Active(true).
 		Build()
 
-	if edit.Quantity == nil || *edit.Quantity != "5" { t.Error("expected quantity=5") }
-	if edit.Price == nil || *edit.Price != "399" { t.Error("expected price=399") }
-	if edit.Active == nil || *edit.Active != true { t.Error("expected active=true") }
+	if edit.Quantity == nil || *edit.Quantity != "5" {
+		t.Error("expected quantity=5")
+	}
+	if edit.Price == nil || *edit.Price != "399" {
+		t.Error("expected price=399")
+	}
+	if edit.Active == nil || *edit.Active != true {
+		t.Error("expected active=true")
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -386,7 +489,9 @@ func TestOfferEditBuilder(t *testing.T) {
 
 func TestRandomTag(t *testing.T) {
 	tag := randomTag()
-	if len(tag) != 10 { t.Errorf("expected length 10, got %d", len(tag)) }
+	if len(tag) != 10 {
+		t.Errorf("expected length 10, got %d", len(tag))
+	}
 	for _, ch := range tag {
 		if !strings.ContainsRune(tagAlphabet, ch) {
 			t.Errorf("unexpected char %c in tag", ch)
@@ -400,16 +505,26 @@ func TestExtractPHPSessID(t *testing.T) {
 		"PHPSESSID=sess123; path=/",
 	}
 	sess := extractPHPSessID(cookies)
-	if sess != "sess123" { t.Errorf("expected sess123, got %s", sess) }
+	if sess != "sess123" {
+		t.Errorf("expected sess123, got %s", sess)
+	}
 
 	sess = extractPHPSessID([]string{"golden_key=abc"})
-	if sess != "" { t.Errorf("expected empty, got %s", sess) }
+	if sess != "" {
+		t.Errorf("expected empty, got %s", sess)
+	}
 }
 
 func TestRetrySleep(t *testing.T) {
-	if retrySleep(1, 300) != 300 { t.Error("attempt 1 should be base") }
-	if retrySleep(2, 300) != 600 { t.Error("attempt 2 should be 2x") }
-	if retrySleep(3, 300) != 1200 { t.Error("attempt 3 should be 4x") }
+	if retrySleep(1, 300) != 300 {
+		t.Error("attempt 1 should be base")
+	}
+	if retrySleep(2, 300) != 600 {
+		t.Error("attempt 2 should be 2x")
+	}
+	if retrySleep(3, 300) != 1200 {
+		t.Error("attempt 3 should be 4x")
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -418,7 +533,9 @@ func TestRetrySleep(t *testing.T) {
 
 func TestDeliveryMessageBuilderDefault(t *testing.T) {
 	b := NewDeliveryMessageBuilder()
-	if b.Greeting != "Thanks for your purchase!" { t.Errorf("unexpected greeting: %s", b.Greeting) }
+	if b.Greeting != "Thanks for your purchase!" {
+		t.Errorf("unexpected greeting: %s", b.Greeting)
+	}
 }
 
 func TestDeliveryMessageBuilderFormatItems(t *testing.T) {
@@ -432,11 +549,15 @@ func TestDeliveryMessageBuilderFormatItems(t *testing.T) {
 
 	b = NewDeliveryMessageBuilder().SetItemFormat(ItemFormatPlainLines)
 	out = b.FormatItems(items)
-	if out != "KEY-1\nKEY-2" { t.Errorf("plain format failed: %s", out) }
+	if out != "KEY-1\nKEY-2" {
+		t.Errorf("plain format failed: %s", out)
+	}
 
 	b = NewDeliveryMessageBuilder().SetItemFormat(ItemFormatCodeBlock)
 	out = b.FormatItems(items)
-	if !strings.Contains(out, "```") { t.Errorf("code block missing backticks: %s", out) }
+	if !strings.Contains(out, "```") {
+		t.Errorf("code block missing backticks: %s", out)
+	}
 }
 
 func TestDeliveryMessageBuilderBuildMessage(t *testing.T) {
@@ -444,10 +565,18 @@ func TestDeliveryMessageBuilderBuildMessage(t *testing.T) {
 	result := &DeliveryResult{OrderID: "ORD1", ProductKey: "Steam Keys", Delivered: []DeliveryItem{{Value: "KEY-1"}}}
 
 	msg := NewDeliveryMessageBuilder().BuildMessage(order, result)
-	if !strings.Contains(msg, "Order: #ORD1") { t.Error("missing order id") }
-	if !strings.Contains(msg, "Product: Steam Keys") { t.Error("missing product key") }
-	if !strings.Contains(msg, "Buyer: buyer1") { t.Error("missing buyer") }
-	if !strings.Contains(msg, "1. KEY-1") { t.Error("missing item") }
+	if !strings.Contains(msg, "Order: #ORD1") {
+		t.Error("missing order id")
+	}
+	if !strings.Contains(msg, "Product: Steam Keys") {
+		t.Error("missing product key")
+	}
+	if !strings.Contains(msg, "Buyer: buyer1") {
+		t.Error("missing buyer")
+	}
+	if !strings.Contains(msg, "1. KEY-1") {
+		t.Error("missing item")
+	}
 }
 
 func TestDeliveryMessageBuilderTemplate(t *testing.T) {
@@ -457,7 +586,9 @@ func TestDeliveryMessageBuilderTemplate(t *testing.T) {
 	msg := NewDeliveryMessageBuilder().
 		SetTemplate("Hello {buyer}, order {order_id}: {items}").
 		BuildMessage(order, result)
-	if msg != "Hello buyer1, order ORD1: 1. KEY-1" { t.Errorf("template failed: %s", msg) }
+	if msg != "Hello buyer1, order ORD1: 1. KEY-1" {
+		t.Errorf("template failed: %s", msg)
+	}
 }
 
 func TestDeliveryMessageBuilderNoFooter(t *testing.T) {
@@ -489,18 +620,28 @@ func TestDeliveryServiceDeliver(t *testing.T) {
 	})
 
 	result, err := s.Deliver(ExactSubcategoryMatcher{}, sampleOrder())
-	if err != nil { t.Fatalf("deliver: %v", err) }
-	if result.ProductKey != "Steam Keys" { t.Errorf("wrong product: %s", result.ProductKey) }
-	if len(result.Delivered) != 2 { t.Errorf("expected 2 items, got %d", len(result.Delivered)) }
+	if err != nil {
+		t.Fatalf("deliver: %v", err)
+	}
+	if result.ProductKey != "Steam Keys" {
+		t.Errorf("wrong product: %s", result.ProductKey)
+	}
+	if len(result.Delivered) != 2 {
+		t.Errorf("expected 2 items, got %d", len(result.Delivered))
+	}
 
 	remaining := s.RemainingItems("Steam Keys")
-	if remaining != 1 { t.Errorf("expected 1 remaining, got %d", remaining) }
+	if remaining != 1 {
+		t.Errorf("expected 1 remaining, got %d", remaining)
+	}
 }
 
 func TestDeliveryServiceProductNotFound(t *testing.T) {
 	s := NewDeliveryService()
 	_, err := s.Deliver(ExactSubcategoryMatcher{}, sampleOrder())
-	if err != ErrProductNotFound { t.Errorf("expected ErrProductNotFound, got %v", err) }
+	if err != ErrProductNotFound {
+		t.Errorf("expected ErrProductNotFound, got %v", err)
+	}
 }
 
 func TestDeliveryServiceNotEnoughItems(t *testing.T) {
@@ -517,11 +658,17 @@ func TestDeliveryServiceReleaseReserved(t *testing.T) {
 	s.AddProduct("Steam Keys", []DeliveryItem{{Value: "KEY-1"}, {Value: "KEY-2"}})
 
 	reserved, err := s.Reserve(ExactSubcategoryMatcher{}, sampleOrder())
-	if err != nil { t.Fatalf("reserve: %v", err) }
-	if s.RemainingItems("Steam Keys") != 0 { t.Error("expected 0 remaining after reserve") }
+	if err != nil {
+		t.Fatalf("reserve: %v", err)
+	}
+	if s.RemainingItems("Steam Keys") != 0 {
+		t.Error("expected 0 remaining after reserve")
+	}
 
 	s.ReleaseReserved(reserved)
-	if s.RemainingItems("Steam Keys") != 2 { t.Errorf("expected 2 after release, got %d", s.RemainingItems("Steam Keys")) }
+	if s.RemainingItems("Steam Keys") != 2 {
+		t.Errorf("expected 2 after release, got %d", s.RemainingItems("Steam Keys"))
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -533,13 +680,21 @@ func TestMemoryDeliveryStore(t *testing.T) {
 	result := &DeliveryResult{OrderID: "ORD1", ProductKey: "SK", Delivered: []DeliveryItem{{Value: "K"}}}
 
 	ok, _ := store.ContainsOrder("ORD1")
-	if ok { t.Error("should not contain order yet") }
+	if ok {
+		t.Error("should not contain order yet")
+	}
 
-	if err := store.ClaimPending(result); err != nil { t.Fatalf("claim: %v", err) }
-	if err := store.CommitDelivered(result); err != nil { t.Fatalf("commit: %v", err) }
+	if err := store.ClaimPending(result); err != nil {
+		t.Fatalf("claim: %v", err)
+	}
+	if err := store.CommitDelivered(result); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
 
 	ok, _ = store.ContainsOrder("ORD1")
-	if !ok { t.Error("should contain order") }
+	if !ok {
+		t.Error("should contain order")
+	}
 
 	// Duplicate claim should fail
 	if err := store.ClaimPending(result); err != ErrAlreadyDelivered {
@@ -555,7 +710,9 @@ func TestMemoryDeliveryStoreReleasePending(t *testing.T) {
 	store.ReleasePending("ORD1")
 
 	ok, _ := store.ContainsOrder("ORD1")
-	if ok { t.Error("should not contain after release") }
+	if ok {
+		t.Error("should not contain after release")
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -568,12 +725,18 @@ func TestDeliveryServiceDeliverOrder(t *testing.T) {
 	store := NewMemoryDeliveryStore()
 
 	result, err := s.DeliverOrder(ExactSubcategoryMatcher{}, store, sampleOrder())
-	if err != nil { t.Fatalf("deliver_order: %v", err) }
-	if len(result.Delivered) != 2 { t.Errorf("expected 2 items, got %d", len(result.Delivered)) }
+	if err != nil {
+		t.Fatalf("deliver_order: %v", err)
+	}
+	if len(result.Delivered) != 2 {
+		t.Errorf("expected 2 items, got %d", len(result.Delivered))
+	}
 
 	// Duplicate
 	_, err = s.DeliverOrder(ExactSubcategoryMatcher{}, store, sampleOrder())
-	if err != ErrAlreadyDelivered { t.Errorf("expected AlreadyDelivered, got %v", err) }
+	if err != ErrAlreadyDelivered {
+		t.Errorf("expected AlreadyDelivered, got %v", err)
+	}
 }
 
 // TestMessenger implements DeliveryMessenger for testing.
@@ -581,7 +744,7 @@ type TestMessenger struct {
 	Sent []struct{ ChatID, Text string }
 }
 
-func (m *TestMessenger) SendDeliveryMessage(chatID, text string) (*RunnerResponse, error) {
+func (m *TestMessenger) SendDeliveryMessage(ctx context.Context, chatID, text string) (*RunnerResponse, error) {
 	m.Sent = append(m.Sent, struct{ ChatID, Text string }{chatID, text})
 	return &RunnerResponse{Success: true}, nil
 }
@@ -593,13 +756,21 @@ func TestProcessPaidOrder(t *testing.T) {
 	messenger := &TestMessenger{}
 
 	result, err := s.ProcessPaidOrder(
-		ExactSubcategoryMatcher{}, store, messenger,
+		context.Background(), ExactSubcategoryMatcher{}, store, messenger,
 		NewDeliveryMessageBuilder(), sampleOrder(),
 	)
-	if err != nil { t.Fatalf("process: %v", err) }
-	if result.Delivery.OrderID != "ORDER1" { t.Errorf("wrong order id: %s", result.Delivery.OrderID) }
-	if !strings.Contains(result.MessageText, "KEY-1") { t.Error("message should contain KEY-1") }
-	if len(messenger.Sent) != 1 { t.Errorf("expected 1 message sent, got %d", len(messenger.Sent)) }
+	if err != nil {
+		t.Fatalf("process: %v", err)
+	}
+	if result.Delivery.OrderID != "ORDER1" {
+		t.Errorf("wrong order id: %s", result.Delivery.OrderID)
+	}
+	if !strings.Contains(result.MessageText, "KEY-1") {
+		t.Error("message should contain KEY-1")
+	}
+	if len(messenger.Sent) != 1 {
+		t.Errorf("expected 1 message sent, got %d", len(messenger.Sent))
+	}
 }
 
 func TestProcessPaidOrderRejectsUnpaid(t *testing.T) {
@@ -611,10 +782,16 @@ func TestProcessPaidOrderRejectsUnpaid(t *testing.T) {
 	store := NewMemoryDeliveryStore()
 	messenger := &TestMessenger{}
 
-	_, err := s.ProcessPaidOrder(ExactSubcategoryMatcher{}, store, messenger, NewDeliveryMessageBuilder(), order)
-	if err == nil { t.Fatal("expected error for unpaid order") }
-	if !strings.Contains(err.Error(), "not paid") { t.Errorf("unexpected error: %v", err) }
-	if len(messenger.Sent) != 0 { t.Error("no message should be sent") }
+	_, err := s.ProcessPaidOrder(context.Background(), ExactSubcategoryMatcher{}, store, messenger, NewDeliveryMessageBuilder(), order)
+	if err == nil {
+		t.Fatal("expected error for unpaid order")
+	}
+	if !strings.Contains(err.Error(), "not paid") {
+		t.Errorf("unexpected error: %v", err)
+	}
+	if len(messenger.Sent) != 0 {
+		t.Error("no message should be sent")
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -626,10 +803,300 @@ func TestJSONDeliveryStoreRoundTrip(t *testing.T) {
 	store := NewJSONDeliveryStore(path)
 	result := &DeliveryResult{OrderID: "ORDJSON", ProductKey: "Steam Keys", Delivered: []DeliveryItem{{Value: "KEY-JSON"}}}
 
-	if err := store.ClaimPending(result); err != nil { t.Fatalf("claim: %v", err) }
-	if err := store.CommitDelivered(result); err != nil { t.Fatalf("commit: %v", err) }
+	if err := store.ClaimPending(result); err != nil {
+		t.Fatalf("claim: %v", err)
+	}
+	if err := store.CommitDelivered(result); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
 
 	ok, err := store.ContainsOrder("ORDJSON")
-	if err != nil { t.Fatalf("contains: %v", err) }
-	if !ok { t.Error("should contain order after commit") }
+	if err != nil {
+		t.Fatalf("contains: %v", err)
+	}
+	if !ok {
+		t.Error("should contain order after commit")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Retry & backoff
+// ---------------------------------------------------------------------------
+
+func TestRetryableStatus(t *testing.T) {
+	for _, code := range []int{429, 408, 500, 502, 503} {
+		if !retryableStatus(code) {
+			t.Errorf("code %d should be retryable", code)
+		}
+	}
+	for _, code := range []int{200, 301, 400, 401, 403, 404} {
+		if retryableStatus(code) {
+			t.Errorf("code %d should not be retryable", code)
+		}
+	}
+}
+
+func TestBackoffDelay(t *testing.T) {
+	base := 100 * time.Millisecond
+	max := time.Second
+	for attempt := 1; attempt < 8; attempt++ {
+		d := backoffDelay(attempt, base, max, "")
+		if d < base/2 || d > max {
+			t.Errorf("attempt %d: delay %v outside [base/2, max]", attempt, d)
+		}
+	}
+	// Retry-After wins when larger than computed delay.
+	d := backoffDelay(1, base, max, "5")
+	if d < 2500*time.Millisecond || d > 5*time.Second {
+		t.Errorf("Retry-After not respected: %v", d)
+	}
+}
+
+// newTestSession builds a session pointed at a test server.
+func newTestSession(t *testing.T, handler http.Handler) *GoldenPaySession {
+	t.Helper()
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	cfg := NewConfig("test-key")
+	cfg.BaseURL = srv.URL
+	cfg.RetryBaseDelay = time.Millisecond
+	cfg.RetryMaxDelay = 2 * time.Millisecond
+	c, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &GoldenPaySession{client: c, user: &UserInfo{ID: 1, CSRFToken: "csrf"}}
+}
+
+func TestGetHTMLRetriesOn5xx(t *testing.T) {
+	calls := 0
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls < 3 {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		w.Write([]byte("ok"))
+	}))
+	body, err := s.getHTML(context.Background(), s.client.urls.Home())
+	if err != nil {
+		t.Fatalf("getHTML: %v", err)
+	}
+	if body != "ok" {
+		t.Errorf("unexpected body: %q", body)
+	}
+	if calls != 3 {
+		t.Errorf("expected 3 calls, got %d", calls)
+	}
+}
+
+func TestGetHTMLGivesUpAfterMaxRetries(t *testing.T) {
+	calls := 0
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	_, err := s.getHTML(context.Background(), s.client.urls.Home())
+	if err == nil {
+		t.Fatal("expected error after exhausting retries")
+	}
+	if calls != s.client.config.MaxRetries+1 {
+		t.Errorf("expected %d calls, got %d", s.client.config.MaxRetries+1, calls)
+	}
+}
+
+func TestGetHTMLHonorsContextCancel(t *testing.T) {
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := s.getHTML(ctx, s.client.urls.Home())
+	if err == nil {
+		t.Fatal("expected context error")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Parser robustness: malformed HTML must error or return empty, never panic
+// ---------------------------------------------------------------------------
+
+func TestParsersHandleMalformedHTML(t *testing.T) {
+	badInputs := []string{
+		"",
+		"not html at all",
+		"<html><body><div",               // truncated tag
+		"<div class='a-trade-item</div>", // unclosed attribute
+		"\x00\x01binary\x02",
+		"<script>var phpessid = 'x';</script>",
+	}
+	parsers := map[string]func(string) error{
+		"parseBalance":               func(s string) error { _, err := parseBalance(s); return err },
+		"parseOrders":                func(s string) error { _, err := parseOrders(s, 1); return err },
+		"parseOrderPage":             func(s string) error { _, err := parseOrderPage(s, "1"); return err },
+		"parseMyOffers":              func(s string) error { _, err := parseMyOffers(s, 1); return err },
+		"parseMarketOffers":          func(s string) error { _, err := parseMarketOffers(s, 1); return err },
+		"parseOfferDetails":          func(s string) error { _, err := parseOfferDetails(s, 1, 1); return err },
+		"parseCategorySubcategories": func(s string) error { _, err := parseCategorySubcategories(s); return err },
+		"parseCategoryFilters":       func(s string) error { _, err := parseCategoryFilters(s); return err },
+		"parseCategoryTree":          func(s string) error { _, err := parseCategoryTree(s); return err },
+		"parseProfileReviews":        func(s string) error { _, err := parseProfileReviews(s); return err },
+		"parseUserFromHome":          func(s string) error { _, err := parseUserFromHome(s, "sess"); return err },
+	}
+	for name, p := range parsers {
+		for _, in := range badInputs {
+			p(in) // must not panic; error or empty result is acceptable
+		}
+		_ = name
+	}
+}
+
+func TestParseChatMessagesMalformedJSON(t *testing.T) {
+	for _, in := range []string{"", "{", "not json", `{"objects": "wrong type"}`} {
+		msgs, err := parseChatMessages("chat1", in)
+		if err == nil && len(msgs) > 0 {
+			t.Errorf("input %q: expected error or empty result", in)
+		}
+	}
+	// JSON null is valid and yields an empty result without error.
+	if msgs, err := parseChatMessages("chat1", "null"); err != nil || len(msgs) != 0 {
+		t.Errorf("null input: got %d messages, err %v", len(msgs), err)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Metrics
+// ---------------------------------------------------------------------------
+
+func TestMetricsCounters(t *testing.T) {
+	calls := 0
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	before := s.client.Metrics().Snapshot()
+	_, err := s.getHTML(context.Background(), s.client.urls.Home())
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	after := s.client.Metrics().Snapshot()
+	wantReqs := before.Requests + int64(calls)
+	if after.Requests != wantReqs {
+		t.Errorf("Requests = %d, want %d", after.Requests, wantReqs)
+	}
+	if after.Retries != before.Retries+int64(calls-1) {
+		t.Errorf("Retries = %d", after.Retries)
+	}
+	if after.Errors != before.Errors+1 {
+		t.Errorf("Errors = %d, want +1", after.Errors)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// New API: chat list, sold orders, upload, bulk ops
+// ---------------------------------------------------------------------------
+
+func TestParseChatList(t *testing.T) {
+	html := `
+	<html><body><div class="chat-items">
+		<a href="/chat/123/" data-chat-id="123" class="contact-item unread">
+			<div class="contact-player-name">Alice</div>
+			<div class="contact-item-message">hi</div>
+		</a>
+		<a href="/chat/456/" data-chat-id="456" class="contact-item">
+			<div class="contact-player-name">Bob</div>
+			<div class="contact-item-message">hello there</div>
+		</a>
+		<a href="/users/9/" class="nav-link"><div class="media-user-name">NotAChat</div></a>
+	</div></body></html>`
+	chats, err := parseChatList(html)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if len(chats) != 2 {
+		t.Fatalf("expected 2 chats, got %d", len(chats))
+	}
+	if chats[0].ChatID != "123" || chats[0].Name != "Alice" || chats[0].LastMessage != "hi" || !chats[0].Unread {
+		t.Errorf("chat 0 wrong: %+v", chats[0])
+	}
+	if chats[1].ChatID != "456" || chats[1].Unread {
+		t.Errorf("chat 1 wrong: %+v", chats[1])
+	}
+}
+
+func TestFetchChatListAPI(t *testing.T) {
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/chat/" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(`<a data-chat-id="1" class="contact-item"><div class="contact-player-name">X</div></a>`))
+	}))
+	chats, err := s.FetchChatList(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chats) != 1 || chats[0].ChatID != "1" {
+		t.Errorf("unexpected chats: %+v", chats)
+	}
+}
+
+func TestFetchSoldOrdersAPI(t *testing.T) {
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/orders/sell" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(`<a class="tc-item" data-id="42"></a>`))
+	}))
+	orders, err := s.FetchSoldOrders(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(orders) != 1 {
+		t.Errorf("unexpected orders: %+v", orders)
+	}
+}
+
+func TestUploadChatFile(t *testing.T) {
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/chat/upload" {
+			http.NotFound(w, r)
+			return
+		}
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			http.Error(w, "bad multipart", http.StatusBadRequest)
+			return
+		}
+		file, hdr, err := r.FormFile("file")
+		if err != nil {
+			http.Error(w, "missing file", http.StatusBadRequest)
+			return
+		}
+		defer file.Close()
+		if hdr.Filename != "keys.txt" {
+			http.Error(w, "bad filename", http.StatusBadRequest)
+			return
+		}
+		w.Write([]byte(`{"success":true,"file_id":"f1"}`))
+	}))
+	up, err := s.UploadChatFile(context.Background(), "keys.txt", []byte("KEY-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !up.Success || up.FileID != "f1" {
+		t.Errorf("unexpected response: %+v", up)
+	}
+}
+
+func TestScalePricesRejectsBadFactor(t *testing.T) {
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("no HTTP calls expected")
+	}))
+	if err := s.ScalePrices(context.Background(), 1, 0); err == nil {
+		t.Error("expected error for zero factor")
+	}
+	if err := s.ScalePrices(context.Background(), 1, -1); err == nil {
+		t.Error("expected error for negative factor")
+	}
 }

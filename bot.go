@@ -2,18 +2,18 @@ package goldenpay
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"time"
 )
 
 // BotOptions configures the bot.
 type BotOptions struct {
-	IgnoreOwnMessages       bool
+	IgnoreOwnMessages        bool
 	EmitMessagesForNewOrders bool
-	AutoWelcomeMessage      string
-	SleepScheduleStart      int
-	SleepScheduleEnd        int
-	SleepNodeOffers         [][2]int64 // (node_id, offer_id) pairs
+	AutoWelcomeMessage       string
+	SleepScheduleStart       int
+	SleepScheduleEnd         int
+	SleepNodeOffers          [][2]int64 // (node_id, offer_id) pairs
 }
 
 func DefaultBotOptions() BotOptions {
@@ -59,9 +59,13 @@ func (b *GoldenPayBot) WithOptions(opts BotOptions) *GoldenPayBot {
 	return b
 }
 
+func (b *GoldenPayBot) log() *slog.Logger { return b.session.Config().logger() }
+
 func (b *GoldenPayBot) LoadState() error {
 	state, err := b.store.Load()
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	for _, id := range state.SeenOrders {
 		b.seen.SeenOrders[id] = struct{}{}
 	}
@@ -81,7 +85,9 @@ func (b *GoldenPayBot) SaveState() error {
 
 // ShouldEmitOrder returns true if the order is new (not yet seen).
 func (s *EventStream) ShouldEmitOrder(id string) bool {
-	if _, ok := s.SeenOrders[id]; ok { return false }
+	if _, ok := s.SeenOrders[id]; ok {
+		return false
+	}
 	s.SeenOrders[id] = struct{}{}
 	return true
 }
@@ -92,20 +98,26 @@ func (s *EventStream) ShouldEmitMessage(msg ChatMessage, filter *MessageFilter) 
 		return false
 	}
 	lastID, ok := s.SeenMessages[msg.ChatID]
-	if ok && msg.ID <= lastID { return false }
+	if ok && msg.ID <= lastID {
+		return false
+	}
 	s.SeenMessages[msg.ChatID] = msg.ID
 	return true
 }
 
 // Bootstrap fetches all current orders and messages to seed seen state.
-func (b *GoldenPayBot) Bootstrap() error {
-	orders, err := b.session.FetchOrders()
-	if err != nil { return err }
+func (b *GoldenPayBot) Bootstrap(ctx context.Context) error {
+	orders, err := b.session.FetchOrders(ctx)
+	if err != nil {
+		return err
+	}
 	for _, o := range orders {
 		b.seen.SeenOrders[o.ID] = struct{}{}
 		if o.Status == OrderPaid && o.ChatID != "" {
-			messages, err := b.session.FetchChatMessages(o.ChatID)
-			if err != nil { continue }
+			messages, err := b.session.FetchChatMessages(ctx, o.ChatID)
+			if err != nil {
+				continue
+			}
 			for _, m := range messages {
 				if m.ID > b.seen.SeenMessages[o.ChatID] {
 					b.seen.SeenMessages[o.ChatID] = m.ID
@@ -121,7 +133,7 @@ func (b *GoldenPayBot) Run(ctx context.Context, handler func(GoldenPayEvent) err
 	sleepState := -1
 
 	if err := b.LoadState(); err != nil {
-		log.Printf("failed to load state: %v", err)
+		b.log().Warn("failed to load state", "error", err.Error())
 	}
 
 	for {
@@ -141,34 +153,42 @@ func (b *GoldenPayBot) Run(ctx context.Context, handler func(GoldenPayEvent) err
 				inWindow = h >= b.options.SleepScheduleStart || h < b.options.SleepScheduleEnd
 			}
 			target := 0
-			if inWindow { target = 1 }
+			if inWindow {
+				target = 1
+			}
 			if sleepState != target {
 				sleepState = target
 				active := !inWindow
 				for _, pair := range b.options.SleepNodeOffers {
-					if _, err := b.session.EditOffer(pair[0], pair[1], OfferEdit{Active: &active}); err != nil {
-						log.Printf("sleep schedule: offer %d/%d: %v", pair[0], pair[1], err)
+					if _, err := b.session.EditOffer(ctx, pair[0], pair[1], OfferEdit{Active: &active}); err != nil {
+						b.log().Error("sleep schedule: offer toggle failed",
+							"node_id", pair[0], "offer_id", pair[1], "error", err.Error())
 					}
 				}
 			}
 		}
 
-		events, err := b.pollOnce()
+		events, err := b.pollOnce(ctx)
 		if err != nil {
-			log.Printf("poll error: %v", err)
+			b.log().Warn("poll error", "error", err.Error())
 		} else {
 			for _, ev := range events {
 				if err := handler(ev); err != nil {
-					log.Printf("event handler error: %v", err)
+					b.log().Warn("event handler error", "error", err.Error())
 				}
 			}
 		}
 
-		time.Sleep(interval)
+		select {
+		case <-ctx.Done():
+			b.SaveState()
+			return nil
+		case <-time.After(interval):
+		}
 	}
 }
 
-func (b *GoldenPayBot) pollOnce() ([]GoldenPayEvent, error) {
+func (b *GoldenPayBot) pollOnce(ctx context.Context) ([]GoldenPayEvent, error) {
 	events := []GoldenPayEvent{}
 	emitChats := []string{}
 	markChats := []string{}
@@ -178,8 +198,10 @@ func (b *GoldenPayBot) pollOnce() ([]GoldenPayEvent, error) {
 	}
 
 	// 1. Fetch orders
-	orders, err := b.session.FetchOrders()
-	if err != nil { return nil, err }
+	orders, err := b.session.FetchOrders(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	for _, o := range orders {
 		seen := b.seen.ShouldEmitOrder(o.ID)
@@ -202,13 +224,15 @@ func (b *GoldenPayBot) pollOnce() ([]GoldenPayEvent, error) {
 	ch := make(chan chatResult, len(emitChats))
 	for _, cid := range emitChats {
 		go func(cid string) {
-			msgs, err := b.session.FetchChatMessages(cid)
+			msgs, err := b.session.FetchChatMessages(ctx, cid)
 			ch <- chatResult{cid, msgs, err}
 		}(cid)
 	}
 	for range emitChats {
 		r := <-ch
-		if r.err != nil { continue }
+		if r.err != nil {
+			continue
+		}
 		for _, m := range r.messages {
 			if b.seen.ShouldEmitMessage(m, filter) {
 				events = append(events, GoldenPayEvent{NewMessage: &m})
@@ -218,8 +242,10 @@ func (b *GoldenPayBot) pollOnce() ([]GoldenPayEvent, error) {
 
 	// 3. Mark chats without emitting
 	for _, cid := range markChats {
-		msgs, err := b.session.FetchChatMessages(cid)
-		if err != nil { continue }
+		msgs, err := b.session.FetchChatMessages(ctx, cid)
+		if err != nil {
+			continue
+		}
 		for _, m := range msgs {
 			if m.ID > b.seen.SeenMessages[cid] {
 				b.seen.SeenMessages[cid] = m.ID
@@ -229,7 +255,7 @@ func (b *GoldenPayBot) pollOnce() ([]GoldenPayEvent, error) {
 
 	// 4. Persist state
 	if err := b.SaveState(); err != nil {
-		log.Printf("failed to save state: %v", err)
+		b.log().Warn("failed to save state", "error", err.Error())
 	}
 
 	return events, nil

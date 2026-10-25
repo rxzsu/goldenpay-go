@@ -1,13 +1,15 @@
 package goldenpay
 
 import (
+	"context"
 	"crypto/hmac"
-	"encoding/json"
 	"encoding/hex"
+	"encoding/json"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
+	"time"
 )
 
 // WebhookConfig for the notification server.
@@ -45,7 +47,7 @@ const (
 type WebhookEvent struct {
 	Type    WebhookEventType
 	Payload WebhookPayload
-	
+
 	NewOrder   *NewOrderWebhook
 	NewMessage *NewMessageWebhook
 }
@@ -69,13 +71,23 @@ type WebhookHandler interface {
 type WebhookServer struct {
 	config  *WebhookConfig
 	handler WebhookHandler
+	logger  *slog.Logger
 }
 
 func NewWebhookServer(config *WebhookConfig, handler WebhookHandler) *WebhookServer {
-	return &WebhookServer{config: config, handler: handler}
+	return &WebhookServer{config: config, handler: handler, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 }
 
-func (s *WebhookServer) Run() error {
+// WithLogger sets a structured logger for the server.
+func (s *WebhookServer) WithLogger(l *slog.Logger) *WebhookServer {
+	if l != nil {
+		s.logger = l
+	}
+	return s
+}
+
+// Run serves webhooks until ctx is canceled, then gracefully shuts down.
+func (s *WebhookServer) Run(ctx context.Context) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc(s.config.Endpoint, s.handle)
 
@@ -88,9 +100,25 @@ func (s *WebhookServer) Run() error {
 	if err != nil {
 		return err
 	}
-	log.Printf("webhook server listening on %s%s", addr, s.config.Endpoint)
-	return http.Serve(listener, mux)
+	srv := &http.Server{Handler: mux}
+
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.Serve(listener) }()
+	s.logger.Info("webhook server listening", "addr", addr, "endpoint", s.config.Endpoint)
+
+	select {
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGrace)
+		defer cancel()
+		return srv.Shutdown(shutdownCtx)
+	case err := <-errCh:
+		return err
+	}
 }
+
+// shutdownGrace is how long in-flight webhook requests may finish
+// during graceful shutdown.
+const shutdownGrace = 5 * time.Second
 
 func (s *WebhookServer) handle(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -160,7 +188,7 @@ func (s *WebhookServer) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.handler.HandleWebhook(event); err != nil {
-		log.Printf("webhook handler error: %v", err)
+		s.logger.Warn("webhook handler error", "error", err.Error(), "type", string(event.Type))
 	}
 
 	w.WriteHeader(http.StatusOK)

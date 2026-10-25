@@ -1,5 +1,5 @@
 module github.com/rxzsu/goldenpay-go
 
-go 1.26.5
+go 1.27.3
 
-require golang.org/x/net v0.57.0
+require golang.org/x/net v0.61.0

@@ -18,13 +18,18 @@ func main() {
 		log.Fatal("GOLDEN_KEY environment variable required")
 	}
 
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
 	cfg := goldenpay.NewConfig(key)
+	// Optional: enable structured logging (off by default).
+	// cfg.Logger = slog.Default()
 	client, err := goldenpay.New(cfg)
 	if err != nil {
 		log.Fatalf("create client: %v", err)
 	}
 
-	session, err := client.Connect()
+	session, err := client.Connect(ctx)
 	if err != nil {
 		log.Fatalf("connect: %v", err)
 	}
@@ -32,7 +37,7 @@ func main() {
 	fmt.Printf("Authenticated as %s (ID %d)\n", session.User().Username, session.User().ID)
 
 	// Fetch orders
-	orders, err := session.FetchOrders()
+	orders, err := session.FetchOrders(ctx)
 	if err != nil {
 		log.Printf("fetch orders: %v", err)
 	} else {
@@ -43,7 +48,7 @@ func main() {
 	}
 
 	// Fetch balance
-	balance, err := session.FetchBalance()
+	balance, err := session.FetchBalance(ctx)
 	if err != nil {
 		log.Printf("fetch balance: %v", err)
 	} else {
@@ -53,11 +58,8 @@ func main() {
 	// Bot example (poll for new orders/messages)
 	bot := goldenpay.NewBot(session).WithOptions(goldenpay.DefaultBotOptions())
 
-	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer cancel()
-
 	// Bootstrap to avoid re-processing existing orders
-	if err := bot.Bootstrap(); err != nil {
+	if err := bot.Bootstrap(ctx); err != nil {
 		log.Printf("bootstrap: %v", err)
 	}
 

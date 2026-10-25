@@ -1,10 +1,12 @@
 package goldenpay
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -30,14 +32,14 @@ const (
 // ---------------------------------------------------------------------------
 
 type DeliveryMessageBuilder struct {
-	Greeting         string
-	Intro            string
-	ItemFormat       DeliveryItemFormat
-	IncludeOrderID   bool
+	Greeting          string
+	Intro             string
+	ItemFormat        DeliveryItemFormat
+	IncludeOrderID    bool
 	IncludeProductKey bool
-	Footer           string
-	Template         string
-	useTemplate      bool
+	Footer            string
+	Template          string
+	useTemplate       bool
 }
 
 func NewDeliveryMessageBuilder() *DeliveryMessageBuilder {
@@ -51,36 +53,61 @@ func NewDeliveryMessageBuilder() *DeliveryMessageBuilder {
 	}
 }
 
-func (b *DeliveryMessageBuilder) SetGreeting(v string) *DeliveryMessageBuilder        { b.Greeting = v; return b }
-func (b *DeliveryMessageBuilder) SetIntro(v string) *DeliveryMessageBuilder           { b.Intro = v; return b }
-func (b *DeliveryMessageBuilder) SetItemFormat(v DeliveryItemFormat) *DeliveryMessageBuilder { b.ItemFormat = v; return b }
-func (b *DeliveryMessageBuilder) SetIncludeOrderID(v bool) *DeliveryMessageBuilder    { b.IncludeOrderID = v; return b }
-func (b *DeliveryMessageBuilder) SetIncludeProductKey(v bool) *DeliveryMessageBuilder { b.IncludeProductKey = v; return b }
-func (b *DeliveryMessageBuilder) SetFooter(v string) *DeliveryMessageBuilder          { b.Footer = v; return b }
-func (b *DeliveryMessageBuilder) SetTemplate(v string) *DeliveryMessageBuilder        { b.Template = v; b.useTemplate = true; return b }
-func (b *DeliveryMessageBuilder) NoTemplate() *DeliveryMessageBuilder                 { b.useTemplate = false; return b }
-func (b *DeliveryMessageBuilder) NoFooter() *DeliveryMessageBuilder                   { b.Footer = ""; return b }
+func (b *DeliveryMessageBuilder) SetGreeting(v string) *DeliveryMessageBuilder {
+	b.Greeting = v
+	return b
+}
+func (b *DeliveryMessageBuilder) SetIntro(v string) *DeliveryMessageBuilder { b.Intro = v; return b }
+func (b *DeliveryMessageBuilder) SetItemFormat(v DeliveryItemFormat) *DeliveryMessageBuilder {
+	b.ItemFormat = v
+	return b
+}
+func (b *DeliveryMessageBuilder) SetIncludeOrderID(v bool) *DeliveryMessageBuilder {
+	b.IncludeOrderID = v
+	return b
+}
+func (b *DeliveryMessageBuilder) SetIncludeProductKey(v bool) *DeliveryMessageBuilder {
+	b.IncludeProductKey = v
+	return b
+}
+func (b *DeliveryMessageBuilder) SetFooter(v string) *DeliveryMessageBuilder { b.Footer = v; return b }
+func (b *DeliveryMessageBuilder) SetTemplate(v string) *DeliveryMessageBuilder {
+	b.Template = v
+	b.useTemplate = true
+	return b
+}
+func (b *DeliveryMessageBuilder) NoTemplate() *DeliveryMessageBuilder {
+	b.useTemplate = false
+	return b
+}
+func (b *DeliveryMessageBuilder) NoFooter() *DeliveryMessageBuilder { b.Footer = ""; return b }
 
 func (b *DeliveryMessageBuilder) FormatItems(items []DeliveryItem) string {
 	switch b.ItemFormat {
 	case ItemFormatPlainLines:
 		var s string
 		for i, it := range items {
-			if i > 0 { s += "\n" }
+			if i > 0 {
+				s += "\n"
+			}
 			s += it.Value
 		}
 		return s
 	case ItemFormatNumbered:
 		var s string
 		for i, it := range items {
-			if i > 0 { s += "\n" }
+			if i > 0 {
+				s += "\n"
+			}
 			s += fmt.Sprintf("%d. %s", i+1, it.Value)
 		}
 		return s
 	case ItemFormatCodeBlock:
 		var s string
 		for i, it := range items {
-			if i > 0 { s += "\n" }
+			if i > 0 {
+				s += "\n"
+			}
 			s += it.Value
 		}
 		return "```\n" + s + "\n```"
@@ -93,10 +120,10 @@ func (b *DeliveryMessageBuilder) BuildMessage(order *OrderInfo, result *Delivery
 
 	if b.useTemplate {
 		msg := b.Template
-		msg = stringsReplaceAll(msg, "{buyer}", order.BuyerUsername)
-		msg = stringsReplaceAll(msg, "{order_id}", result.OrderID)
-		msg = stringsReplaceAll(msg, "{product_key}", result.ProductKey)
-		msg = stringsReplaceAll(msg, "{items}", itemsBlock)
+		msg = strings.ReplaceAll(msg, "{buyer}", order.BuyerUsername)
+		msg = strings.ReplaceAll(msg, "{order_id}", result.OrderID)
+		msg = strings.ReplaceAll(msg, "{product_key}", result.ProductKey)
+		msg = strings.ReplaceAll(msg, "{items}", itemsBlock)
 		return msg
 	}
 
@@ -115,25 +142,6 @@ func (b *DeliveryMessageBuilder) BuildMessage(order *OrderInfo, result *Delivery
 		msg += b.Footer + "\n"
 	}
 	return msg
-}
-
-func stringsReplaceAll(s, old, new string) string {
-	var result string
-	for {
-		i := 0
-		for ; i+len(old) <= len(s); i++ {
-			if s[i:i+len(old)] == old {
-				result += s[:i] + new
-				s = s[i+len(old):]
-				break
-			}
-		}
-		if i+len(old) > len(s) {
-			result += s
-			break
-		}
-	}
-	return result
 }
 
 // ---------------------------------------------------------------------------
@@ -183,10 +191,10 @@ type DeliveryError struct {
 func (e *DeliveryError) Error() string { return e.Message }
 
 var (
-	ErrProductNotFound      = &DeliveryError{Kind: "ProductNotFound", Message: "product not found"}
-	ErrAlreadyDelivered     = &DeliveryError{Kind: "AlreadyDelivered", Message: "order was already delivered"}
-	ErrOrderNotPaid         = &DeliveryError{Kind: "OrderNotPaid", Message: "order is not paid"}
-	ErrMessageSendFailed    = &DeliveryError{Kind: "MessageSendFailed", Message: "delivery message was rejected"}
+	ErrProductNotFound   = &DeliveryError{Kind: "ProductNotFound", Message: "product not found"}
+	ErrAlreadyDelivered  = &DeliveryError{Kind: "AlreadyDelivered", Message: "order was already delivered"}
+	ErrOrderNotPaid      = &DeliveryError{Kind: "OrderNotPaid", Message: "order is not paid"}
+	ErrMessageSendFailed = &DeliveryError{Kind: "MessageSendFailed", Message: "delivery message was rejected"}
 )
 
 func notEnoughItemsErr(requested, available int) *DeliveryError {
@@ -236,7 +244,9 @@ func (s *DeliveryService) matchOrderLocked(matcher ProductMatcher, order *OrderI
 	}
 
 	requested := int(order.Amount)
-	if requested < 0 { requested = 0 }
+	if requested < 0 {
+		requested = 0
+	}
 	available := len(inventory.Items)
 	if available < requested {
 		return nil, notEnoughItemsErr(requested, available)
@@ -301,9 +311,9 @@ func (s *DeliveryService) RemainingItems(productKey string) int {
 // ---------------------------------------------------------------------------
 
 type DeliveredOrderRecord struct {
-	OrderID    string              `json:"order_id"`
-	ProductKey string              `json:"product_key"`
-	Delivered  []DeliveryItem      `json:"delivered"`
+	OrderID    string               `json:"order_id"`
+	ProductKey string               `json:"product_key"`
+	Delivered  []DeliveryItem       `json:"delivered"`
 	Status     DeliveryRecordStatus `json:"status"`
 }
 
@@ -506,6 +516,7 @@ func (s *DeliveryService) DeliverOrder(matcher ProductMatcher, store DeliverySto
 
 // ProcessPaidOrder is a high-level method that matches, reserves, sends, and commits.
 func (s *DeliveryService) ProcessPaidOrder(
+	ctx context.Context,
 	matcher ProductMatcher,
 	store DeliveryStore,
 	messenger DeliveryMessenger,
@@ -537,7 +548,7 @@ func (s *DeliveryService) ProcessPaidOrder(
 	}
 
 	messageText := builder.BuildMessage(order, &reserved.Result)
-	runnerResponse, err := messenger.SendDeliveryMessage(order.ChatID, messageText)
+	runnerResponse, err := messenger.SendDeliveryMessage(ctx, order.ChatID, messageText)
 	if err != nil {
 		s.ReleaseReserved(reserved)
 		store.ReleasePending(order.ID)
@@ -563,14 +574,14 @@ func (s *DeliveryService) ProcessPaidOrder(
 
 	return &ProcessPaidOrderResult{
 		Delivery:       &delivery,
-		MessageText:   messageText,
+		MessageText:    messageText,
 		RunnerResponse: runnerResponse,
 	}, nil
 }
 
 // DeliveryMessenger sends delivery messages (interface for testability).
 type DeliveryMessenger interface {
-	SendDeliveryMessage(chatID, text string) (*RunnerResponse, error)
+	SendDeliveryMessage(ctx context.Context, chatID, text string) (*RunnerResponse, error)
 }
 
 // SessionMessenger adapts GoldenPaySession to DeliveryMessenger.
@@ -578,13 +589,13 @@ type SessionMessenger struct {
 	Session *GoldenPaySession
 }
 
-func (m *SessionMessenger) SendDeliveryMessage(chatID, text string) (*RunnerResponse, error) {
-	return m.Session.SendMessage(chatID, text)
+func (m *SessionMessenger) SendDeliveryMessage(ctx context.Context, chatID, text string) (*RunnerResponse, error) {
+	return m.Session.SendMessage(ctx, chatID, text)
 }
 
 // ProcessPaidOrderResult holds the outcome of ProcessPaidOrder.
 type ProcessPaidOrderResult struct {
 	Delivery       *DeliveryResult
-	MessageText   string
+	MessageText    string
 	RunnerResponse *RunnerResponse
 }

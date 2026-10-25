@@ -2,6 +2,42 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.0.0] - 2026-10-25
+### Breaking
+* **Context-aware API**: every public method now takes a `context.Context` as
+  its first argument (`Connect(ctx)`, `FetchOrders(ctx, ...)`,
+  `SendMessage(ctx, ...)`, `WebhookServer.Run(ctx)` with graceful shutdown,
+  `DeliveryMessenger.SendDeliveryMessage(ctx, ...)`, etc.).
+* A persistent 5xx response after exhausting retries is now an `ErrHTTP`
+  error instead of silently returning the error body.
+* `WebhookServer.Run` no longer logs to the standard logger; use `WithLogger`.
+
+### Added
+* **Automatic retries** with exponential backoff, full jitter and
+  `Retry-After` support for transient failures (network errors, HTTP
+  429/408/5xx). Configurable via `MaxRetries`, `RetryBaseDelay`,
+  `RetryMaxDelay`; per-request timeout via `RequestTimeout`.
+* **Structured logging** via `cfg.Logger` (`*log/slog`): retries, session
+  reconnects, bot polling errors and webhook handler errors.
+* **Metrics**: live request/retry/error counters on the client
+  (`client.Metrics().Snapshot()`).
+* Tests for parser robustness against malformed HTML, retry behavior and
+  metrics counters.
+* CI now enforces `gofmt`, runs `go vet` and tests with `-race`; Go version
+  is driven by `go.mod`.
+* `.gitattributes` pinning LF line endings for Go sources.
+
+* `FetchChatList(ctx)` — all chat conversations from the chat page.
+* `UploadChatFile(ctx, filename, data)` — multipart upload for chat
+  attachments.
+* `FetchSoldOrders(ctx)` — completed sales history (`/orders/sell`).
+* Bulk offer operations: `EditAllOffers(ctx, nodeID, patch)` and
+  `ScalePrices(ctx, nodeID, factor)`.
+
+### Changed
+* Toolchain upgraded to Go 1.27.3; `golang.org/x/net` updated to v0.61.0.
+* Repository formatted with gofmt.
+
 ## [1.1.0] - 2026-08-03
 ### Added
 * **Advanced Webhooks**: Introduced structured `WebhookEvent` parsing for `NewOrder` and `NewMessage` events instead of raw JSON.

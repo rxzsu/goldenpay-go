@@ -71,11 +71,11 @@ type FetchOrderOptions struct {
 
 // StoreStatistics computed from fetched orders.
 type StoreStatistics struct {
-	TotalRevenue    float64
-	TotalSum        float64
-	OrderCount      int
-	UniqueBuyers    int
-	BuyerUsernames  []string
+	TotalRevenue   float64
+	TotalSum       float64
+	OrderCount     int
+	UniqueBuyers   int
+	BuyerUsernames []string
 }
 
 //
@@ -106,17 +106,17 @@ type Offer struct {
 
 // MarketOffer is a public offer on the market page.
 type MarketOffer struct {
-	ID             int64   `json:"id"`
-	NodeID         int64   `json:"node_id"`
-	Description    string  `json:"description"`
-	Price          float64 `json:"price"`
-	Currency       string  `json:"currency"`
-	SellerID       int64   `json:"seller_id"`
-	SellerName     string  `json:"seller_name"`
-	SellerOnline   bool    `json:"seller_online"`
-	SellerRating   float64 `json:"seller_rating"`
-	SellerReviews  int32   `json:"seller_reviews"`
-	IsPromo        bool    `json:"is_promo"`
+	ID            int64   `json:"id"`
+	NodeID        int64   `json:"node_id"`
+	Description   string  `json:"description"`
+	Price         float64 `json:"price"`
+	Currency      string  `json:"currency"`
+	SellerID      int64   `json:"seller_id"`
+	SellerName    string  `json:"seller_name"`
+	SellerOnline  bool    `json:"seller_online"`
+	SellerRating  float64 `json:"seller_rating"`
+	SellerReviews int32   `json:"seller_reviews"`
+	IsPromo       bool    `json:"is_promo"`
 }
 
 // OfferEdit patches or creates an offer.
@@ -143,24 +143,60 @@ type OfferEdit struct {
 
 // Merge returns a new OfferEdit with non-nil fields from other overriding.
 func (e OfferEdit) Merge(other OfferEdit) OfferEdit {
-	if other.Quantity != nil            { e.Quantity = other.Quantity }
-	if other.Quantity2 != nil           { e.Quantity2 = other.Quantity2 }
-	if other.Method != nil              { e.Method = other.Method }
-	if other.OfferType != nil           { e.OfferType = other.OfferType }
-	if other.ServerID != nil            { e.ServerID = other.ServerID }
-	if other.Location != nil            { e.Location = other.Location }
-	if other.Price != nil               { e.Price = other.Price }
-	if other.Active != nil              { e.Active = other.Active }
-	if other.Deleted != nil             { e.Deleted = other.Deleted }
-	if other.DescriptionRU != nil       { e.DescriptionRU = other.DescriptionRU }
-	if other.DescriptionEN != nil       { e.DescriptionEN = other.DescriptionEN }
-	if other.PaymentMsgRU != nil        { e.PaymentMsgRU = other.PaymentMsgRU }
-	if other.PaymentMsgEN != nil        { e.PaymentMsgEN = other.PaymentMsgEN }
-	if other.SummaryRU != nil           { e.SummaryRU = other.SummaryRU }
-	if other.SummaryEN != nil           { e.SummaryEN = other.SummaryEN }
-	if other.Game != nil                { e.Game = other.Game }
-	if other.Images != nil              { e.Images = other.Images }
-	if other.DeactivateAfterSale != nil { e.DeactivateAfterSale = other.DeactivateAfterSale }
+	if other.Quantity != nil {
+		e.Quantity = other.Quantity
+	}
+	if other.Quantity2 != nil {
+		e.Quantity2 = other.Quantity2
+	}
+	if other.Method != nil {
+		e.Method = other.Method
+	}
+	if other.OfferType != nil {
+		e.OfferType = other.OfferType
+	}
+	if other.ServerID != nil {
+		e.ServerID = other.ServerID
+	}
+	if other.Location != nil {
+		e.Location = other.Location
+	}
+	if other.Price != nil {
+		e.Price = other.Price
+	}
+	if other.Active != nil {
+		e.Active = other.Active
+	}
+	if other.Deleted != nil {
+		e.Deleted = other.Deleted
+	}
+	if other.DescriptionRU != nil {
+		e.DescriptionRU = other.DescriptionRU
+	}
+	if other.DescriptionEN != nil {
+		e.DescriptionEN = other.DescriptionEN
+	}
+	if other.PaymentMsgRU != nil {
+		e.PaymentMsgRU = other.PaymentMsgRU
+	}
+	if other.PaymentMsgEN != nil {
+		e.PaymentMsgEN = other.PaymentMsgEN
+	}
+	if other.SummaryRU != nil {
+		e.SummaryRU = other.SummaryRU
+	}
+	if other.SummaryEN != nil {
+		e.SummaryEN = other.SummaryEN
+	}
+	if other.Game != nil {
+		e.Game = other.Game
+	}
+	if other.Images != nil {
+		e.Images = other.Images
+	}
+	if other.DeactivateAfterSale != nil {
+		e.DeactivateAfterSale = other.DeactivateAfterSale
+	}
 	return e
 }
 
@@ -191,16 +227,16 @@ type OfferSaveResponse struct {
 
 // RunnerResponse from the /runner/ endpoint.
 type RunnerResponse struct {
-	Success       bool            `json:"success"`
-	ErrorMessage  string          `json:"error_message,omitempty"`
-	Objects       []RunnerObject  `json:"objects"`
+	Success      bool           `json:"success"`
+	ErrorMessage string         `json:"error_message,omitempty"`
+	Objects      []RunnerObject `json:"objects"`
 }
 
 // RunnerObject is a typed object from the runner response.
 type RunnerObject struct {
-	Type       string          `json:"type"`
-	ID         string          `json:"id"`
-	Data       json.RawMessage `json:"data"`
+	Type string          `json:"type"`
+	ID   string          `json:"id"`
+	Data json.RawMessage `json:"data"`
 }
 
 //
@@ -239,10 +275,10 @@ type CategorySubcategory struct {
 
 // CategoryFilter is a filter control on the category page.
 type CategoryFilter struct {
-	ID       string                  `json:"id"`
-	Name     string                  `json:"name"`
-	FilterType string                `json:"filter_type"` // select, radio, range, checkbox
-	Options  []CategoryFilterOption  `json:"options"`
+	ID         string                 `json:"id"`
+	Name       string                 `json:"name"`
+	FilterType string                 `json:"filter_type"` // select, radio, range, checkbox
+	Options    []CategoryFilterOption `json:"options"`
 }
 
 type CategoryFilterOption struct {
@@ -290,7 +326,7 @@ type RaiseOffersResponse struct {
 
 // BotState for persistence.
 type BotState struct {
-	SeenOrders   []string        `json:"seen_orders"`
+	SeenOrders   []string         `json:"seen_orders"`
 	SeenMessages map[string]int64 `json:"seen_messages"`
 }
 
@@ -300,12 +336,37 @@ type BotState struct {
 
 // GoldenPayEvent emitted by the bot.
 type GoldenPayEvent struct {
-	NewOrder   *OrderInfo    `json:"new_order,omitempty"`
-	NewMessage *ChatMessage  `json:"new_message,omitempty"`
+	NewOrder   *OrderInfo   `json:"new_order,omitempty"`
+	NewMessage *ChatMessage `json:"new_message,omitempty"`
 }
 
 // MessageFilter for filtering chat messages.
 type MessageFilter struct {
 	IgnoreAuthorID int64
 	MinMessageID   int64
+}
+
+//
+// Chat list
+//
+
+// ChatListItem is a chat conversation from the chat page.
+type ChatListItem struct {
+	ChatID      string `json:"chat_id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	LastMessage string `json:"last_message,omitempty"`
+	Unread      bool   `json:"unread,omitempty"`
+}
+
+//
+// Upload
+//
+
+// UploadResponse is the JSON result of a chat file upload.
+type UploadResponse struct {
+	Success bool   `json:"success"`
+	Error   string `json:"error,omitempty"`
+	FileID  string `json:"file_id,omitempty"`
+	URL     string `json:"url,omitempty"`
 }

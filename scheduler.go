@@ -37,7 +37,7 @@ func (r ScheduleRule) IsActive(now time.Time) bool {
 type ScheduleAction int
 
 const (
-	ActionActivate   ScheduleAction = iota
+	ActionActivate ScheduleAction = iota
 	ActionDeactivate
 )
 
@@ -69,7 +69,7 @@ func NewOfferScheduler(entries []ScheduleEntry) *OfferScheduler {
 }
 
 type Transition struct {
-	Entry      *ScheduleEntry
+	Entry          *ScheduleEntry
 	ShouldBeActive bool
 }
 

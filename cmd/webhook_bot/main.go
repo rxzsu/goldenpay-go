@@ -1,7 +1,10 @@
 package main
 
 import (
+	"context"
 	"log"
+	"os/signal"
+	"syscall"
 
 	"github.com/rxzsu/goldenpay-go"
 )
@@ -23,13 +26,16 @@ func (h *MyWebhookHandler) HandleWebhook(event goldenpay.WebhookEvent) error {
 func main() {
 	config := goldenpay.DefaultWebhookConfig()
 	config.BindAddr = "127.0.0.1:8080"
-	
+
 	// Create the handler and server
 	handler := &MyWebhookHandler{}
 	server := goldenpay.NewWebhookServer(config, handler)
 
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
 	log.Println("Starting Webhook server on :8080...")
-	if err := server.Run(); err != nil {
+	if err := server.Run(ctx); err != nil {
 		log.Fatalf("Server stopped: %v", err)
 	}
 }

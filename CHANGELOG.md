@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.1.1] - 2026-11-29
+### Fixed
+* **Go Module v2 Path**: Updated `go.mod`, `cmd/` examples, and `README.md` to `github.com/rxzsu/goldenpay-go/v2` for Semantic Import Versioning compatibility with `proxy.golang.org` and `pkg.go.dev`.
+
 ## [2.1.0] - 2026-11-29
 ### Fixed
 * **Category Tree**: `FetchCategoryTree` and `Urls.LotsHome()` now request `/` (`Home()`) instead of `/lots/` (404).

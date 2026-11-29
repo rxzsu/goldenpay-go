@@ -1,4 +1,4 @@
-module github.com/rxzsu/goldenpay-go
+module github.com/rxzsu/goldenpay-go/v2
 
 go 1.27.3
 

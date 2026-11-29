@@ -9,7 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/rxzsu/goldenpay-go"
+	"github.com/rxzsu/goldenpay-go/v2"
 )
 
 func main() {

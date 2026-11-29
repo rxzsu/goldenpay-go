@@ -27,7 +27,7 @@ Go port of the [goldenpay](https://github.com/rxzsu/goldenpay) Rust SDK for FunP
 ## Installation
 
 ```sh
-go get github.com/rxzsu/goldenpay-go
+go get github.com/rxzsu/goldenpay-go/v2
 ```
 
 ## Quick start
@@ -41,7 +41,7 @@ import (
     "log"
     "os"
 
-    "github.com/rxzsu/goldenpay-go"
+    "github.com/rxzsu/goldenpay-go/v2"
 )
 
 func main() {
@@ -76,7 +76,7 @@ func main() {
 
 ## Documentation
 
-Full package documentation at [pkg.go.dev/github.com/rxzsu/goldenpay-go](https://pkg.go.dev/github.com/rxzsu/goldenpay-go).
+Full package documentation at [pkg.go.dev/github.com/rxzsu/goldenpay-go/v2](https://pkg.go.dev/github.com/rxzsu/goldenpay-go/v2).
 
 See [cmd/example/main.go](cmd/example/main.go) for a complete example with bot polling.
 

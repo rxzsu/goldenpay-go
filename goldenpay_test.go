@@ -1100,3 +1100,130 @@ func TestScalePricesRejectsBadFactor(t *testing.T) {
 		t.Error("expected error for negative factor")
 	}
 }
+
+func TestFetchCategoryTreeUsesHomeURL(t *testing.T) {
+	var requestedPath string
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestedPath = r.URL.Path
+		w.Write([]byte(`<html><body><a class="cat-item" href="/lots/10/">TestGame</a></body></html>`))
+	}))
+	nodes, err := s.FetchCategoryTree(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requestedPath != "/" {
+		t.Errorf("expected FetchCategoryTree to request '/', got %q", requestedPath)
+	}
+	if len(nodes) == 0 {
+		t.Error("expected parsed category nodes")
+	}
+}
+
+func TestFetchOrdersBatchPreservesOrder(t *testing.T) {
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`<html><body><div class="page-header"><h1>Order</h1></div></body></html>`))
+	}))
+	results := s.FetchOrdersBatch(context.Background(), []string{"ORD1", "ORD2"})
+	if len(results) != 2 {
+		t.Fatalf("expected 2 results, got %d", len(results))
+	}
+	for i, r := range results {
+		if r.Err != nil {
+			t.Errorf("result %d error: %v", i, r.Err)
+		}
+		if r.Order == nil {
+			t.Errorf("result %d nil order", i)
+		}
+	}
+}
+
+func TestBotBuilderMethods(t *testing.T) {
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	sched := NewOfferScheduler(nil)
+	svc := NewDeliveryService()
+	store := NewMemoryDeliveryStore()
+	builder := NewDeliveryMessageBuilder()
+	bot := NewBot(s).
+		WithScheduler(sched).
+		WithAutoRaise([]int64{10, 20}, 30*time.Minute).
+		WithWelcomeMessage("Hello!").
+		WithSleepSchedule(1, 6, [][2]int64{{10, 100}}).
+		WithConcurrencyLimit(3).
+		WithAutoDelivery(svc, ExactSubcategoryMatcher{}, store, builder)
+
+	if bot.scheduler != sched {
+		t.Error("scheduler not set")
+	}
+	if bot.deliveryService != svc || bot.deliveryStore != store || bot.deliveryBuilder != builder {
+		t.Error("auto-delivery not set")
+	}
+	if len(bot.options.AutoRaiseNodes) != 2 || bot.options.AutoRaiseInterval != 30*time.Minute {
+		t.Errorf("auto-raise options mismatch: %+v", bot.options)
+	}
+	if bot.options.AutoWelcomeMessage != "Hello!" {
+		t.Errorf("welcome message mismatch: %q", bot.options.AutoWelcomeMessage)
+	}
+	if bot.options.SleepScheduleStart != 1 || bot.options.SleepScheduleEnd != 6 {
+		t.Errorf("sleep schedule mismatch: %+v", bot.options)
+	}
+	if bot.concurrencyLimit != 3 {
+		t.Errorf("concurrencyLimit = %d, want 3", bot.concurrencyLimit)
+	}
+}
+
+func TestComputeSignatureAndExport(t *testing.T) {
+	sig := ComputeSignature("secret", []byte("payload"))
+	if !strings.HasPrefix(sig, "sha256=") || len(sig) != 7+64 {
+		t.Errorf("unexpected ComputeSignature: %q", sig)
+	}
+
+	orders := []OrderInfo{
+		{
+			ID:              "ORD-1",
+			Description:     "Steam Key",
+			Amount:          2,
+			BuyerUsername:   "Alice",
+			BuyerID:         42,
+			ChatID:          "users-1-42",
+			Status:          OrderPaid,
+			SubcategoryName: "Keys",
+		},
+	}
+
+	js, err := ExportOrdersJSON(orders)
+	if err != nil || !strings.Contains(string(js), "ORD-1") {
+		t.Fatalf("ExportOrdersJSON failed: %v", err)
+	}
+
+	csvData, err := ExportOrdersCSV(orders)
+	if err != nil || !strings.Contains(string(csvData), "ORD-1,Steam Key,2,Alice,42") {
+		t.Fatalf("ExportOrdersCSV failed: %v, %s", err, string(csvData))
+	}
+
+	stats := &StoreStatistics{OrderCount: 1, TotalRevenue: 199.5}
+	sjs, err := ExportStatisticsJSON(stats)
+	if err != nil || !strings.Contains(string(sjs), "199.5") {
+		t.Fatalf("ExportStatisticsJSON failed: %v", err)
+	}
+}
+
+func TestAutoReplyRulesAndAutoReview(t *testing.T) {
+	ruleSub := AutoReplyRule{Pattern: "hello", Reply: "Hi!"}
+	if !ruleSub.matches("Hello there") || ruleSub.matches("bye") {
+		t.Error("substring AutoReplyRule matching failed")
+	}
+
+	ruleExact := AutoReplyRule{Pattern: "ping", Exact: true, Reply: "pong"}
+	if !ruleExact.matches("  PING ") || ruleExact.matches("ping me") {
+		t.Error("exact AutoReplyRule matching failed")
+	}
+
+	s := newTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	bot := NewBot(s).
+		WithAutoReplies([]AutoReplyRule{ruleSub, ruleExact}).
+		WithAutoReview(5, "Great buyer!")
+
+	if len(bot.autoReplies) != 2 || bot.autoReviewRating != 5 || bot.autoReviewText != "Great buyer!" {
+		t.Error("bot auto-reply / auto-review options not set")
+	}
+}

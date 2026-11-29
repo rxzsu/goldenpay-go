@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -53,8 +54,9 @@ func (m *Metrics) Snapshot() MetricsSnapshot {
 
 // GoldenPaySession is an authenticated session.
 type GoldenPaySession struct {
-	client *GoldenPay
-	user   *UserInfo
+	client      *GoldenPay
+	user        *UserInfo
+	rateLimiter chan struct{}
 }
 
 func New(config *GoldenPayConfig) (*GoldenPay, error) {
@@ -116,7 +118,11 @@ func (c *GoldenPay) Connect(ctx context.Context) (*GoldenPaySession, error) {
 		return nil, err
 	}
 
-	return &GoldenPaySession{client: c, user: user}, nil
+	var limiter chan struct{}
+	if c.config.MaxConcurrentRequests > 0 {
+		limiter = make(chan struct{}, c.config.MaxConcurrentRequests)
+	}
+	return &GoldenPaySession{client: c, user: user, rateLimiter: limiter}, nil
 }
 
 // ValidateProxy checks if the proxy (if configured) is reachable.
@@ -323,9 +329,19 @@ func (s *GoldenPaySession) EditOffer(ctx context.Context, nodeID, offerID int64,
 	return s.saveOffer(ctx, offerID, nodeID, &merged, s.client.urls.OfferEdit(nodeID, offerID))
 }
 
+// EditOfferWith applies an offer edit built via OfferEditBuilder.
+func (s *GoldenPaySession) EditOfferWith(ctx context.Context, nodeID, offerID int64, builder *OfferEditBuilder) (*OfferSaveResponse, error) {
+	return s.EditOffer(ctx, nodeID, offerID, builder.Build())
+}
+
 // CreateOffer creates a new offer.
 func (s *GoldenPaySession) CreateOffer(ctx context.Context, nodeID int64, details OfferEdit) (*OfferSaveResponse, error) {
 	return s.saveOffer(ctx, 0, nodeID, &details, s.client.urls.LotsTrade(nodeID))
+}
+
+// CreateOfferWith creates a new offer using an OfferEditBuilder.
+func (s *GoldenPaySession) CreateOfferWith(ctx context.Context, nodeID int64, builder *OfferEditBuilder) (*OfferSaveResponse, error) {
+	return s.CreateOffer(ctx, nodeID, builder.Build())
 }
 
 // DeactivateAllOffers sets active=false for all offers in a node.
@@ -435,13 +451,30 @@ func (s *GoldenPaySession) FetchCategoryFilters(ctx context.Context, nodeID int6
 	return parseCategoryFilters(html)
 }
 
-// FetchCategoryTree returns the full marketplace category tree.
+// FetchCategoryTree returns the full marketplace category tree from the home page.
 func (s *GoldenPaySession) FetchCategoryTree(ctx context.Context) ([]CategoryNode, error) {
-	html, err := s.getHTML(ctx, s.client.urls.LotsHome())
+	html, err := s.getHTML(ctx, s.client.urls.Home())
 	if err != nil {
 		return nil, err
 	}
 	return parseCategoryTree(html)
+}
+
+// FetchCategoryMetadata returns both subcategories and filters for a category in a single page load.
+func (s *GoldenPaySession) FetchCategoryMetadata(ctx context.Context, nodeID int64) ([]CategorySubcategory, []CategoryFilter, error) {
+	html, err := s.getHTML(ctx, s.client.urls.LotsPage(nodeID))
+	if err != nil {
+		return nil, nil, err
+	}
+	subs, err := parseCategorySubcategories(html)
+	if err != nil {
+		return nil, nil, err
+	}
+	filters, err := parseCategoryFilters(html)
+	if err != nil {
+		return nil, nil, err
+	}
+	return subs, filters, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -558,6 +591,14 @@ func backoffDelay(attempt int, base, max time.Duration, retryAfter string) time.
 // do executes the request with retries on transient failures
 // (network errors, 429, 5xx) using exponential backoff with jitter.
 func (s *GoldenPaySession) do(ctx context.Context, build func() (*http.Request, error)) (*http.Response, error) {
+	if s.rateLimiter != nil {
+		select {
+		case s.rateLimiter <- struct{}{}:
+			defer func() { <-s.rateLimiter }()
+		case <-ctx.Done():
+			return nil, wrapError(ErrHTTP, "rate limiter canceled", ctx.Err())
+		}
+	}
 	cfg := s.client.config
 	var resp *http.Response
 	var err error
@@ -922,4 +963,54 @@ func (s *GoldenPaySession) ScalePrices(ctx context.Context, nodeID int64, factor
 		}
 	}
 	return nil
+}
+
+// ChatMessageRequest represents a single message in a SendMessages batch.
+type ChatMessageRequest struct {
+	ChatID string
+	Text   string
+}
+
+// BatchMessageResult holds the outcome for a single message in SendMessages.
+type BatchMessageResult struct {
+	Response *RunnerResponse
+	Err      error
+}
+
+// SendMessages sends chat messages to multiple dialogs concurrently, preserving input order.
+func (s *GoldenPaySession) SendMessages(ctx context.Context, messages []ChatMessageRequest) []BatchMessageResult {
+	results := make([]BatchMessageResult, len(messages))
+	var wg sync.WaitGroup
+	for i, msg := range messages {
+		wg.Add(1)
+		go func(idx int, req ChatMessageRequest) {
+			defer wg.Done()
+			resp, err := s.SendMessage(ctx, req.ChatID, req.Text)
+			results[idx] = BatchMessageResult{Response: resp, Err: err}
+		}(i, msg)
+	}
+	wg.Wait()
+	return results
+}
+
+// BatchOrderResult holds the outcome for a single order in FetchOrdersBatch.
+type BatchOrderResult struct {
+	Order *OrderPage
+	Err   error
+}
+
+// FetchOrdersBatch fetches multiple order pages concurrently, preserving input order.
+func (s *GoldenPaySession) FetchOrdersBatch(ctx context.Context, orderIDs []string) []BatchOrderResult {
+	results := make([]BatchOrderResult, len(orderIDs))
+	var wg sync.WaitGroup
+	for i, id := range orderIDs {
+		wg.Add(1)
+		go func(idx int, oid string) {
+			defer wg.Done()
+			page, err := s.FetchOrderPage(ctx, oid)
+			results[idx] = BatchOrderResult{Order: page, Err: err}
+		}(i, id)
+	}
+	wg.Wait()
+	return results
 }

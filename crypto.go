@@ -18,6 +18,11 @@ func WebhookSignature(secret string, body []byte) string {
 	return hex.EncodeToString(HMACSHA256([]byte(secret), body))
 }
 
+// ComputeSignature returns the prefixed "sha256=<hex>" signature for X-Signature-256 headers.
+func ComputeSignature(secret string, body []byte) string {
+	return "sha256=" + WebhookSignature(secret, body)
+}
+
 // VerifyHMAC checks if signature is a valid HMAC-SHA256 of data under key.
 func VerifyHMAC(key, data, signature []byte) bool {
 	return hmac.Equal(HMACSHA256(key, data), signature)

@@ -151,3 +151,263 @@ func (m *SessionManager) FetchBalance(ctx context.Context) (float64, error) {
 	})
 	return bal, err
 }
+
+func (m *SessionManager) CheckConnection(ctx context.Context) bool {
+	return m.session.CheckConnection(ctx)
+}
+
+func (m *SessionManager) ValidateProxy(ctx context.Context) (bool, error) {
+	return m.client.ValidateProxy(ctx)
+}
+
+func (m *SessionManager) RotateKey(ctx context.Context, newKey string) error {
+	m.client.config.GoldenKey = newKey
+	return m.reconnect(ctx)
+}
+
+func (m *SessionManager) FetchOrdersWith(ctx context.Context, opts *FetchOrderOptions) ([]OrderInfo, error) {
+	var orders []OrderInfo
+	err := m.call(ctx, func() error {
+		var e error
+		orders, e = m.session.FetchOrdersWith(ctx, opts)
+		return e
+	})
+	return orders, err
+}
+
+func (m *SessionManager) CalculateStatistics(ctx context.Context, opts *FetchOrderOptions) (*StoreStatistics, error) {
+	var stats *StoreStatistics
+	err := m.call(ctx, func() error {
+		var e error
+		stats, e = m.session.CalculateStatistics(ctx, opts)
+		return e
+	})
+	return stats, err
+}
+
+func (m *SessionManager) RefundOrder(ctx context.Context, orderID string) (*RunnerResponse, error) {
+	var resp *RunnerResponse
+	err := m.call(ctx, func() error {
+		var e error
+		resp, e = m.session.RefundOrder(ctx, orderID)
+		return e
+	})
+	return resp, err
+}
+
+func (m *SessionManager) FetchMarketOffers(ctx context.Context, nodeID int64) ([]MarketOffer, error) {
+	var offers []MarketOffer
+	err := m.call(ctx, func() error {
+		var e error
+		offers, e = m.session.FetchMarketOffers(ctx, nodeID)
+		return e
+	})
+	return offers, err
+}
+
+func (m *SessionManager) FetchOfferDetails(ctx context.Context, nodeID, offerID int64) (*OfferDetails, error) {
+	var details *OfferDetails
+	err := m.call(ctx, func() error {
+		var e error
+		details, e = m.session.FetchOfferDetails(ctx, nodeID, offerID)
+		return e
+	})
+	return details, err
+}
+
+func (m *SessionManager) EditOfferWith(ctx context.Context, nodeID, offerID int64, builder *OfferEditBuilder) (*OfferSaveResponse, error) {
+	return m.EditOffer(ctx, nodeID, offerID, builder.Build())
+}
+
+func (m *SessionManager) CreateOffer(ctx context.Context, nodeID int64, details OfferEdit) (*OfferSaveResponse, error) {
+	var resp *OfferSaveResponse
+	err := m.call(ctx, func() error {
+		var e error
+		resp, e = m.session.CreateOffer(ctx, nodeID, details)
+		return e
+	})
+	return resp, err
+}
+
+func (m *SessionManager) CreateOfferWith(ctx context.Context, nodeID int64, builder *OfferEditBuilder) (*OfferSaveResponse, error) {
+	return m.CreateOffer(ctx, nodeID, builder.Build())
+}
+
+func (m *SessionManager) DeleteOffer(ctx context.Context, nodeID, offerID int64) error {
+	return m.call(ctx, func() error {
+		return m.session.DeleteOffer(ctx, nodeID, offerID)
+	})
+}
+
+func (m *SessionManager) DeactivateAllOffers(ctx context.Context, nodeID int64) error {
+	return m.call(ctx, func() error {
+		return m.session.DeactivateAllOffers(ctx, nodeID)
+	})
+}
+
+func (m *SessionManager) DeleteAllOffers(ctx context.Context, nodeID int64) error {
+	return m.call(ctx, func() error {
+		return m.session.DeleteAllOffers(ctx, nodeID)
+	})
+}
+
+func (m *SessionManager) UndercutPrice(ctx context.Context, nodeID, offerID int64, undercutBy, minPrice float64) (*OfferSaveResponse, error) {
+	var resp *OfferSaveResponse
+	err := m.call(ctx, func() error {
+		var e error
+		resp, e = m.session.UndercutPrice(ctx, nodeID, offerID, undercutBy, minPrice)
+		return e
+	})
+	return resp, err
+}
+
+func (m *SessionManager) CalcPrice(ctx context.Context, nodeID int64, price float64) (*PriceCalculation, error) {
+	var calc *PriceCalculation
+	err := m.call(ctx, func() error {
+		var e error
+		calc, e = m.session.CalcPrice(ctx, nodeID, price)
+		return e
+	})
+	return calc, err
+}
+
+func (m *SessionManager) FetchCategorySubcategories(ctx context.Context, nodeID int64) ([]CategorySubcategory, error) {
+	var subs []CategorySubcategory
+	err := m.call(ctx, func() error {
+		var e error
+		subs, e = m.session.FetchCategorySubcategories(ctx, nodeID)
+		return e
+	})
+	return subs, err
+}
+
+func (m *SessionManager) FetchCategoryFilters(ctx context.Context, nodeID int64) ([]CategoryFilter, error) {
+	var filters []CategoryFilter
+	err := m.call(ctx, func() error {
+		var e error
+		filters, e = m.session.FetchCategoryFilters(ctx, nodeID)
+		return e
+	})
+	return filters, err
+}
+
+func (m *SessionManager) FetchCategoryMetadata(ctx context.Context, nodeID int64) ([]CategorySubcategory, []CategoryFilter, error) {
+	var subs []CategorySubcategory
+	var filters []CategoryFilter
+	err := m.call(ctx, func() error {
+		var e error
+		subs, filters, e = m.session.FetchCategoryMetadata(ctx, nodeID)
+		return e
+	})
+	return subs, filters, err
+}
+
+func (m *SessionManager) FetchCategoryTree(ctx context.Context) ([]CategoryNode, error) {
+	var nodes []CategoryNode
+	err := m.call(ctx, func() error {
+		var e error
+		nodes, e = m.session.FetchCategoryTree(ctx)
+		return e
+	})
+	return nodes, err
+}
+
+func (m *SessionManager) RaiseOffers(ctx context.Context, nodeID int64) (*RaiseOffersResponse, error) {
+	var resp *RaiseOffersResponse
+	err := m.call(ctx, func() error {
+		var e error
+		resp, e = m.session.RaiseOffers(ctx, nodeID)
+		return e
+	})
+	return resp, err
+}
+
+func (m *SessionManager) LeaveReview(ctx context.Context, orderID string, rating int, text string) (*RunnerResponse, error) {
+	var resp *RunnerResponse
+	err := m.call(ctx, func() error {
+		var e error
+		resp, e = m.session.LeaveReview(ctx, orderID, rating, text)
+		return e
+	})
+	return resp, err
+}
+
+func (m *SessionManager) ReplyToReview(ctx context.Context, orderID, text string) (*RunnerResponse, error) {
+	var resp *RunnerResponse
+	err := m.call(ctx, func() error {
+		var e error
+		resp, e = m.session.ReplyToReview(ctx, orderID, text)
+		return e
+	})
+	return resp, err
+}
+
+func (m *SessionManager) FetchProfileReviews(ctx context.Context, userID int64) ([]ProfileReview, error) {
+	var reviews []ProfileReview
+	err := m.call(ctx, func() error {
+		var e error
+		reviews, e = m.session.FetchProfileReviews(ctx, userID)
+		return e
+	})
+	return reviews, err
+}
+
+func (m *SessionManager) UploadChatFile(ctx context.Context, filename string, data []byte) (*UploadResponse, error) {
+	var resp *UploadResponse
+	err := m.call(ctx, func() error {
+		var e error
+		resp, e = m.session.UploadChatFile(ctx, filename, data)
+		return e
+	})
+	return resp, err
+}
+
+func (m *SessionManager) Withdraw(ctx context.Context, req *WithdrawRequest) (*RunnerResponse, error) {
+	var resp *RunnerResponse
+	err := m.call(ctx, func() error {
+		var e error
+		resp, e = m.session.Withdraw(ctx, req)
+		return e
+	})
+	return resp, err
+}
+
+func (m *SessionManager) FetchChatList(ctx context.Context) ([]ChatListItem, error) {
+	var chats []ChatListItem
+	err := m.call(ctx, func() error {
+		var e error
+		chats, e = m.session.FetchChatList(ctx)
+		return e
+	})
+	return chats, err
+}
+
+func (m *SessionManager) FetchSoldOrders(ctx context.Context) ([]OrderInfo, error) {
+	var orders []OrderInfo
+	err := m.call(ctx, func() error {
+		var e error
+		orders, e = m.session.FetchSoldOrders(ctx)
+		return e
+	})
+	return orders, err
+}
+
+func (m *SessionManager) EditAllOffers(ctx context.Context, nodeID int64, patch OfferEdit) error {
+	return m.call(ctx, func() error {
+		return m.session.EditAllOffers(ctx, nodeID, patch)
+	})
+}
+
+func (m *SessionManager) ScalePrices(ctx context.Context, nodeID int64, factor float64) error {
+	return m.call(ctx, func() error {
+		return m.session.ScalePrices(ctx, nodeID, factor)
+	})
+}
+
+func (m *SessionManager) SendMessages(ctx context.Context, messages []ChatMessageRequest) []BatchMessageResult {
+	return m.session.SendMessages(ctx, messages)
+}
+
+func (m *SessionManager) FetchOrdersBatch(ctx context.Context, orderIDs []string) []BatchOrderResult {
+	return m.session.FetchOrdersBatch(ctx, orderIDs)
+}

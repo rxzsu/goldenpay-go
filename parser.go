@@ -609,13 +609,15 @@ func buildCategoryNode(n *html.Node) *CategoryNode {
 		cn.ID, _ = strconv.ParseInt(idTxt, 10, 64)
 	}
 	// Parse children from sub-menu if present
-	walkNodes(n, func(c *html.Node) {
-		if c.Type == html.ElementNode && c.Data == "a" && hasClass(c, "cat-item") {
-			if child := buildCategoryNode(c); child != nil {
-				cn.Children = append(cn.Children, *child)
+	for child := n.FirstChild; child != nil; child = child.NextSibling {
+		walkNodes(child, func(c *html.Node) {
+			if c.Type == html.ElementNode && c.Data == "a" && hasClass(c, "cat-item") {
+				if sub := buildCategoryNode(c); sub != nil {
+					cn.Children = append(cn.Children, *sub)
+				}
 			}
-		}
-	})
+		})
+	}
 	if cn.Children == nil {
 		cn.Children = []CategoryNode{}
 	}

@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.1.0] - 2026-11-29
+### Fixed
+* **Category Tree**: `FetchCategoryTree` and `Urls.LotsHome()` now request `/` (`Home()`) instead of `/lots/` (404).
+* **Category Parser**: Fixed infinite recursion in `buildCategoryNode` when parsing nested `.cat-item` nodes.
+* **Atomic State Persistence**: `JSONStateStore.Save` now writes via temporary file + `os.Rename` and ensures parent directories exist.
+* **README**: Updated Quick Start examples to pass `context.Context`.
+
+### Added
+* **Rate Limiter**: Wired `GoldenPayConfig.MaxConcurrentRequests` semaphore into `GoldenPaySession` HTTP requests.
+* **Export Helpers**: Added `ExportOrdersJSON`, `ExportOrdersCSV`, and `ExportStatisticsJSON` in `export.go`.
+* **Webhook Signature Helper**: Added `ComputeSignature(secret, body)` returning `"sha256=<hex>"`.
+* **Batch & Metadata APIs**: Added `SendMessages`, `FetchOrdersBatch`, `FetchCategoryMetadata`, `EditOfferWith`, and `CreateOfferWith` on `GoldenPaySession`.
+* **SessionManager Parity**: Wrapped all remaining `GoldenPaySession` and client methods (`CheckConnection`, `ValidateProxy`, `RotateKey`, `FetchOrdersWith`, `CalculateStatistics`, `RefundOrder`, `FetchMarketOffers`, `FetchOfferDetails`, `EditOfferWith`, `CreateOffer`, `CreateOfferWith`, `DeleteOffer`, `DeactivateAllOffers`, `DeleteAllOffers`, `UndercutPrice`, `CalcPrice`, `FetchCategorySubcategories`, `FetchCategoryFilters`, `FetchCategoryMetadata`, `FetchCategoryTree`, `RaiseOffers`, `LeaveReview`, `ReplyToReview`, `FetchProfileReviews`, `UploadChatFile`, `Withdraw`, `FetchChatList`, `FetchSoldOrders`, `EditAllOffers`, `ScalePrices`, `SendMessages`, `FetchOrdersBatch`).
+* **GoldenPayBot Extensions**: Added `WithScheduler`, `WithAutoRaise`, `WithWelcomeMessage`, `WithSleepSchedule`, `WithConcurrencyLimit`, `WithAutoDelivery`, `WithAutoReplies` (`AutoReplyRule`), and `WithAutoReview`.
+
+### Changed
+* Updated `golang.org/x/net` from `v0.61.0` to `v0.63.0`.
+
 ## [2.0.0] - 2026-10-25
 ### Breaking
 * **Context-aware API**: every public method now takes a `context.Context` as

@@ -50,24 +50,26 @@ func main() {
         log.Fatal("GOLDEN_KEY is required")
     }
 
+    ctx := context.Background()
+
     client, err := goldenpay.New(goldenpay.NewConfig(key))
     if err != nil {
         log.Fatal(err)
     }
 
-    session, err := client.Connect()
+    session, err := client.Connect(ctx)
     if err != nil {
         log.Fatal(err)
     }
 
     fmt.Printf("Logged in as %s (ID %d)\n", session.User().Username, session.User().ID)
 
-    orders, _ := session.FetchOrders()
+    orders, _ := session.FetchOrders(ctx)
     for _, o := range orders {
         fmt.Printf("Order %s: %s (%s)\n", o.ID, o.Description, o.Status)
     }
 
-    balance, _ := session.FetchBalance()
+    balance, _ := session.FetchBalance(ctx)
     fmt.Printf("Balance: %.2f\n", balance)
 }
 ```
